@@ -7,6 +7,38 @@ using System.Collections;
 
 public class GameManagerLuta : MonoBehaviour
 {
+    private static readonly string[] FRASES_DIEGO_VITORIA_PT =
+    {
+        "Conhece-te a ti mesmo. Agora conheça a derrota.",
+        "A razão venceu a força.",
+        "Sua existência foi apenas um argumento refutado.",
+        "O silêncio é a resposta dos derrotados.",
+        "Não foi violência. Foi uma demonstração filosófica."
+    };
+
+    private static readonly string[] FRASES_DIEGO_VITORIA_EN =
+    {
+        "Know thyself. Now know defeat.",
+        "Reason has defeated strength.",
+        "Your existence was merely an argument refuted.",
+        "Silence is the answer of the defeated.",
+        "It was not violence. It was a philosophical demonstration."
+    };
+
+    private static readonly string[] FRASES_DIEGO_EMPATE_PT =
+    {
+        "A história não registrará vencedores hoje.",
+        "Dois guerreiros, zero argumentos definitivos.",
+        "Até a filosofia ficou sem resposta."
+    };
+
+    private static readonly string[] FRASES_DIEGO_EMPATE_EN =
+    {
+        "History will record no winners today.",
+        "Two warriors, zero definitive arguments.",
+        "Even philosophy was left without an answer."
+    };
+
     [Header("Players da cena")]
     public LutadorController2D player1;
     public LutadorController2D player2;
@@ -22,6 +54,20 @@ public class GameManagerLuta : MonoBehaviour
     public Slider barraEnergiaP1;
     public Slider barraEnergiaP2;
 
+    [Header("Retratos na HUD")]
+    [Tooltip("Rosto exibido no círculo da moldura da barra do Player 1")]
+    public Image rostoP1;
+    [Tooltip("Rosto exibido no círculo da moldura da barra do Player 2")]
+    public Image rostoP2;
+
+    // Faixa temporária que mostra o custo que faltou quando uma habilidade é
+    // recusada por falta de energia. Ela é criada dentro do Fill Area da
+    // própria Slider, então acompanha exatamente o desenho da barra.
+    private Image indicadorEnergiaP1;
+    private Image indicadorEnergiaP2;
+    private Coroutine rotinaIndicadorEnergiaP1;
+    private Coroutine rotinaIndicadorEnergiaP2;
+
     [Header("UI Nomes")]
     public TextMeshProUGUI nomeP1;
     public TextMeshProUGUI nomeP2;
@@ -29,7 +75,9 @@ public class GameManagerLuta : MonoBehaviour
     [Header("UI Controles")]
     public TextMeshProUGUI controlesP1;
     public TextMeshProUGUI controlesP2;
-    public float tempoExibirControles = 4f;
+    public float tempoExibirControles = 7.5f;
+    [Tooltip("Mantém as teclas de ataque, especial e ultimate visíveis durante toda a luta.")]
+    public bool manterControlesVisiveis = false;
 
     [Header("UI Round e Tempo")]
     public TextMeshProUGUI textoRound;
@@ -55,6 +103,8 @@ public class GameManagerLuta : MonoBehaviour
     public TextMeshProUGUI textoVencedor;
     [Tooltip("Imagem que recebe o rosto do personagem vencedor")]
     public Image imagemRostoVencedor;
+    [Tooltip("Sprite do balão usado ao lado do personagem vencedor")]
+    public Sprite spriteBalaoVencedor;
     public Button botaoReiniciar;
     public Button botaoVoltar;
 
@@ -90,6 +140,27 @@ public class GameManagerLuta : MonoBehaviour
     private Vector3 posInicialP2;
 
     private Coroutine rotinaControles;
+    [SerializeField, Min(0.5f)]
+    [Tooltip("Intervalo entre os retratos dos dois personagens quando a partida termina empatada.")]
+    private float intervaloRetratosEmpate = 1.25f;
+    private Coroutine rotinaRetratosEmpate;
+    private Image imagemBalaoVencedor;
+    private TextMeshProUGUI textoBalaoVencedor;
+    private bool ultimoRoundEmpatado;
+    private int numeroUltimoRound;
+    private Image imagemRoundWinArte;
+    private Image imagemRoundWinEmpate;
+
+    void Awake()
+    {
+        // Time.timeScale é global e continua com o mesmo valor ao trocar de
+        // cena. Se a resolução foi alterada a partir do menu de pause, a arena
+        // podia carregar com o tempo em zero: o HUD aparecia, mas a gravidade,
+        // o cronômetro e os controles ficavam congelados. Toda cena de luta
+        // nova deve começar em tempo normal; o PauseManager poderá pausar
+        // novamente depois que a rodada estiver ativa.
+        Time.timeScale = 1f;
+    }
 
     void Start()
     {
@@ -110,6 +181,16 @@ public class GameManagerLuta : MonoBehaviour
         int personagemP1 = PlayerPrefs.GetInt("PersonagemP1", 0);
         int personagemP2 = PlayerPrefs.GetInt("PersonagemP2", 0);
 
+        // A cena pode ter vindo de um teste com referências vazias ou trocadas.
+        // A luta sempre deve tratar cada lutador como oponente do outro; isso
+        // evita ataques acertando a própria instância e também libera a IA para
+        // calcular distância/alcance corretamente.
+        if (player1 != null && player2 != null)
+        {
+            player1.oponente = player2;
+            player2.oponente = player1;
+        }
+
         if (player1 != null && personagemP1 >= 0 && personagemP1 < personagensDisponiveis.Length)
         {
             player1.dadosPersonagem = personagensDisponiveis[personagemP1];
@@ -122,12 +203,21 @@ public class GameManagerLuta : MonoBehaviour
             player2.AplicarDadosPersonagem();
         }
 
+        AtualizarRetratosHUD();
+        PrepararSombrasChao();
+        ObjetoInterativoLuta.GarantirObjetosDaCena();
+
         // BUG 23 — usa SpawnPoint fixo se configurado, senão usa posição atual
         posInicialP1 = spawnP1 != null ? spawnP1.position : (player1 != null ? player1.transform.position : Vector3.zero);
         posInicialP2 = spawnP2 != null ? spawnP2.position : (player2 != null ? player2.transform.position : Vector3.zero);
 
         if (painelFim != null)
             painelFim.SetActive(false);
+        if (painelRoundWin != null)
+            painelRoundWin.SetActive(false);
+
+        // O HUD fica salvo em cada cena. Nao sobrescrever o layout ajustado no Inspector.
+        PrepararPainelRound();
 
         if (botaoReiniciar != null)
         {
@@ -143,6 +233,8 @@ public class GameManagerLuta : MonoBehaviour
 
         AtualizarTextoControles();
         AtualizarPlacar();
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.IniciarMusicaCombate();
         IniciarRound();
 
         // Subscreve ao evento de mudança de idioma
@@ -152,6 +244,8 @@ public class GameManagerLuta : MonoBehaviour
     void OnDestroy()
     {
         LanguageManager.OnLanguageChanged -= AtualizarTextosIdioma;
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PararMusicaCombate();
     }
 
     /// <summary>
@@ -164,6 +258,8 @@ public class GameManagerLuta : MonoBehaviour
         AtualizarTextoRound();
         AtualizarTextoTempo();
         AtualizarTextoControles();
+        if (painelRoundWin != null && painelRoundWin.activeSelf)
+            AtualizarTextoPainelRound();
     }
 
     void Update()
@@ -227,14 +323,17 @@ public class GameManagerLuta : MonoBehaviour
             player2.ResetarParaNovoRound();
         }
 
+        // Objetos arremessáveis são consumidos por round, nas duas arenas.
+        // O reinício completo já recria a cena; aqui garantimos o reset na
+        // transição normal entre rounds.
+        ObjetoInterativoLuta.ResetarObjetosDaRodada();
+
         tempoAtual = tempoSelecionado;
         roundEmAndamento = true;
 
         AtualizarUI();
         AtualizarTextoRound();
         AtualizarTextoTempo();
-        if (AudioManager.Instance != null)
-            AudioManager.Instance.IniciarMusicaCombate();
         AtualizarPlacar();
         MostrarControlesTemporariamente();
     }
@@ -244,8 +343,6 @@ public class GameManagerLuta : MonoBehaviour
         string labelP1 = LanguageManager.Instance != null
             ? LanguageManager.Instance.GetText("PLAYER1")
             : "Player 1";
-        if (AudioManager.Instance != null)
-            AudioManager.Instance.PararMusicaCombate();
         string labelP2 = LanguageManager.Instance != null
             ? LanguageManager.Instance.GetText("PLAYER2")
             : "Player 2";
@@ -297,19 +394,195 @@ public class GameManagerLuta : MonoBehaviour
         }
     }
 
+    private void AtualizarRetratosHUD()
+    {
+        ConfigurarRetratoHUD(rostoP1, player1);
+        ConfigurarRetratoHUD(rostoP2, player2);
+    }
+
+    void PrepararSombrasChao()
+    {
+        // A quadra já tem leitura de chão correta. Nas outras arenas, a sombra
+        // de contato ancora os pés no piso em perspectiva, inclusive no salto.
+        if (SceneManager.GetActiveScene().name == "cena1") return;
+        CriarSombraChao(player1, "SombraChaoP1");
+        CriarSombraChao(player2, "SombraChaoP2");
+    }
+
+    void CriarSombraChao(LutadorController2D jogador, string nome)
+    {
+        if (jogador == null) return;
+        SpriteRenderer corpo = jogador.GetComponentInChildren<SpriteRenderer>();
+        if (corpo == null || corpo.sprite == null) return;
+        GameObject objeto = new GameObject(nome);
+        objeto.AddComponent<SombraChaoLuta>().Configurar(jogador.transform, corpo);
+    }
+
+    private void ConfigurarRetratoHUD(Image imagem, LutadorController2D jogador)
+    {
+        if (imagem == null)
+            return;
+
+        Sprite rosto = jogador != null && jogador.dadosPersonagem != null
+            ? jogador.dadosPersonagem.spriteRosto
+            : null;
+
+        imagem.sprite = rosto;
+        imagem.enabled = rosto != null;
+        imagem.preserveAspect = true;
+        imagem.raycastTarget = false;
+        imagem.color = Color.white;
+    }
+
+    public void MostrarIndicadorEnergiaInsuficiente(LutadorController2D jogador, float custo)
+    {
+        if (jogador == null || jogador.dadosPersonagem == null || custo <= jogador.energiaAtual)
+            return;
+
+        bool eJogador1 = jogador == player1 || jogador.numeroJogador == 1;
+        Slider barra = eJogador1 ? barraEnergiaP1 : barraEnergiaP2;
+        if (barra == null)
+            return;
+
+        float energiaMax = jogador.dadosPersonagem.energiaMax;
+        if (energiaMax <= 0f)
+            return;
+
+        // Sincroniza o preenchimento antes de medir o trecho faltante. Assim,
+        // se a energia regenerou no mesmo frame do comando, o indicador usa a
+        // posição exata da barra no instante em que a habilidade foi tentada.
+        barra.SetValueWithoutNotify(Mathf.Clamp(jogador.energiaAtual, barra.minValue, barra.maxValue));
+
+        Image indicador = eJogador1 ? indicadorEnergiaP1 : indicadorEnergiaP2;
+        if (indicador == null)
+        {
+            indicador = CriarIndicadorEnergia(barra, eJogador1 ? "EnergiaP1Insuficiente" : "EnergiaP2Insuficiente");
+            if (eJogador1) indicadorEnergiaP1 = indicador;
+            else indicadorEnergiaP2 = indicador;
+        }
+
+        if (indicador == null)
+            return;
+
+        float energiaAtualNormalizada = Mathf.Clamp01(jogador.energiaAtual / energiaMax);
+        float custoNormalizado = Mathf.Clamp01(custo / energiaMax);
+        if (custoNormalizado <= energiaAtualNormalizada)
+            return;
+
+        RectTransform faixa = indicador.rectTransform;
+        RectTransform areaIndicador = barra.fillRect != null
+            ? barra.fillRect.parent as RectTransform
+            : barra.transform as RectTransform;
+        if (areaIndicador == null)
+            return;
+
+        // A barra azul continua sendo o primeiro layer e o indicador fica como
+        // segundo layer dentro do Fill Area. A imagem não recebe raycast, então
+        // o Slider continua atualizando a energia normalmente por baixo dela.
+        bool preenchimentoInvertido = barra.direction == Slider.Direction.RightToLeft;
+        float inicio = preenchimentoInvertido
+            ? 1f - custoNormalizado
+            : energiaAtualNormalizada;
+        float fim = preenchimentoInvertido
+            ? 1f - energiaAtualNormalizada
+            : custoNormalizado;
+
+        faixa.SetParent(areaIndicador, false);
+        faixa.SetAsLastSibling();
+        faixa.anchorMin = new Vector2(inicio, 0f);
+        faixa.anchorMax = new Vector2(fim, 1f);
+        faixa.offsetMin = Vector2.zero;
+        faixa.offsetMax = Vector2.zero;
+
+        indicador.color = Color.red;
+        indicador.enabled = true;
+
+        Coroutine rotinaAnterior = eJogador1 ? rotinaIndicadorEnergiaP1 : rotinaIndicadorEnergiaP2;
+        if (rotinaAnterior != null)
+            StopCoroutine(rotinaAnterior);
+
+        Coroutine rotinaNova = StartCoroutine(PiscarIndicadorEnergia(indicador, eJogador1));
+        if (eJogador1) rotinaIndicadorEnergiaP1 = rotinaNova;
+        else rotinaIndicadorEnergiaP2 = rotinaNova;
+    }
+
+    Image CriarIndicadorEnergia(Slider barra, string nome)
+    {
+        RectTransform area = barra.fillRect != null
+            ? barra.fillRect.parent as RectTransform
+            : barra.transform as RectTransform;
+
+        if (area == null)
+            return null;
+
+        GameObject objeto = new GameObject(nome, typeof(RectTransform), typeof(Image));
+        objeto.transform.SetParent(area, false);
+        objeto.transform.SetAsLastSibling();
+
+        RectTransform faixa = objeto.GetComponent<RectTransform>();
+        faixa.anchorMin = new Vector2(0f, 0f);
+        faixa.anchorMax = new Vector2(0f, 1f);
+        faixa.offsetMin = Vector2.zero;
+        faixa.offsetMax = Vector2.zero;
+
+        Image indicador = objeto.GetComponent<Image>();
+        Image imagemFill = barra.fillRect != null
+            ? barra.fillRect.GetComponent<Image>()
+            : null;
+
+        if (imagemFill != null)
+        {
+            indicador.sprite = imagemFill.sprite;
+            indicador.type = imagemFill.type;
+            indicador.preserveAspect = imagemFill.preserveAspect;
+            indicador.material = imagemFill.material;
+        }
+
+        indicador.raycastTarget = false;
+        indicador.enabled = false;
+        return indicador;
+    }
+
+    IEnumerator PiscarIndicadorEnergia(Image indicador, bool eJogador1)
+    {
+        const float duracao = 0.32f;
+        float tempo = 0f;
+
+        while (tempo < duracao && indicador != null)
+        {
+            float progresso = Mathf.Clamp01(tempo / duracao);
+            float intensidade = progresso < 0.5f
+                ? Mathf.Lerp(0.2f, 1f, progresso * 2f)
+                : Mathf.Lerp(1f, 0f, (progresso - 0.5f) * 2f);
+            indicador.color = new Color(1f, 0f, 0f, intensidade);
+            tempo += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (indicador != null)
+            indicador.enabled = false;
+
+        if (eJogador1) rotinaIndicadorEnergiaP1 = null;
+        else rotinaIndicadorEnergiaP2 = null;
+    }
+
     void AtualizarTextoControles()
     {
+        string mover = TextoHUD("HUD_MOVE", "MOVER");
+        string defender = TextoHUD("HUD_DEFEND", "DEFENDER");
+        string atacar = TextoHUD("HUD_ATTACK", "ATAQUE");
+        string especial = TextoHUD("HUD_SPECIAL", "ESPECIAL");
+        string ultimate = TextoHUD("HUD_ULTIMATE", "ULTIMATE");
         if (controlesP1 != null)
         {
             string esq = FormatarTecla(PlayerPrefs.GetString("P1_Esquerda", "A"));
             string dir = FormatarTecla(PlayerPrefs.GetString("P1_Direita", "D"));
-            string pulo = FormatarTecla(PlayerPrefs.GetString("P1_Pular", "W"));
             string def = FormatarTecla(PlayerPrefs.GetString("P1_Defender", "S"));
             string atk = FormatarTecla(PlayerPrefs.GetString("P1_Ataque", "F"));
             string esp = FormatarTecla(PlayerPrefs.GetString("P1_Especial", "G"));
             string ult = FormatarTecla(PlayerPrefs.GetString("P1_Ultimate", "H"));
 
-            controlesP1.text = $"P1 {esq}/{dir} P:{pulo} D:{def} A:{atk} E:{esp} U:{ult}";
+            controlesP1.text = $"<color=#62AAFF>{esq}/{dir}</color>  {mover}\n{def}  {defender}\n{atk}  {atacar}\n{esp}  {especial}\n<color=#FFD54B>{ult}</color>  {ultimate}";
             controlesP1.enableAutoSizing = true;
             if (controlesP1.fontSizeMin <= 0f) controlesP1.fontSizeMin = 8f;
         }
@@ -318,16 +591,89 @@ public class GameManagerLuta : MonoBehaviour
         {
             string esq = FormatarTecla(PlayerPrefs.GetString("P2_Esquerda", "LeftArrow"));
             string dir = FormatarTecla(PlayerPrefs.GetString("P2_Direita", "RightArrow"));
-            string pulo = FormatarTecla(PlayerPrefs.GetString("P2_Pular", "UpArrow"));
             string def = FormatarTecla(PlayerPrefs.GetString("P2_Defender", "DownArrow"));
             string atk = FormatarTecla(PlayerPrefs.GetString("P2_Ataque", "K"));
             string esp = FormatarTecla(PlayerPrefs.GetString("P2_Especial", "L"));
             string ult = FormatarTecla(PlayerPrefs.GetString("P2_Ultimate", "M"));
 
-            controlesP2.text = $"P2 {esq}/{dir} P:{pulo} D:{def} A:{atk} E:{esp} U:{ult}";
+            controlesP2.text = $"<color=#FF7777>{esq}/{dir}</color>  {mover}\n{def}  {defender}\n{atk}  {atacar}\n{esp}  {especial}\n<color=#FFD54B>{ult}</color>  {ultimate}";
             controlesP2.enableAutoSizing = true;
             if (controlesP2.fontSizeMin <= 0f) controlesP2.fontSizeMin = 8f;
         }
+    }
+
+    string TextoHUD(string chave, string fallback)
+    {
+        return LanguageManager.Instance != null ? LanguageManager.Instance.GetText(chave) : fallback;
+    }
+
+    void PosicionarHUD(RectTransform rect, float x, float y, float largura, float altura)
+    {
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, y);
+        rect.sizeDelta = new Vector2(largura, altura);
+    }
+
+    void PrepararPainelRound()
+    {
+        if (painelRoundWin == null || textoRoundWinNome == null) return;
+        Transform canvas = textoRoundWinNome.transform.parent;
+        if (canvas == null) return;
+
+        // A arte antiga da cena pode estar sem sprite no primeiro frame e
+        // aparecia como um retângulo branco. Só a exibimos para empate.
+        foreach (Image imagem in canvas.GetComponentsInChildren<Image>(true))
+            if (imagem.transform.parent == canvas) imagem.enabled = false;
+        foreach (LocalizedImage localizada in canvas.GetComponentsInChildren<LocalizedImage>(true))
+            if (localizada.transform.parent == canvas)
+            {
+                imagemRoundWinEmpate = localizada.GetComponent<Image>();
+                break;
+            }
+
+        Transform existente = canvas.Find("ArteRoundIntegrada");
+        GameObject arte = existente != null ? existente.gameObject :
+            new GameObject("ArteRoundIntegrada", typeof(RectTransform), typeof(Image));
+        if (existente == null) arte.transform.SetParent(canvas, false);
+        imagemRoundWinArte = arte.GetComponent<Image>();
+        imagemRoundWinArte.preserveAspect = true;
+        imagemRoundWinArte.raycastTarget = false;
+        imagemRoundWinArte.color = Color.white;
+        PosicionarHUD(imagemRoundWinArte.rectTransform, 0f, 0f, 780f, 436f);
+        imagemRoundWinArte.transform.SetAsLastSibling();
+
+        // O número faz parte de cada PNG; só o nome precisa ser texto.
+        if (textoRoundWin != null) textoRoundWin.gameObject.SetActive(false);
+        if (textoRoundWinTitulo != null) textoRoundWinTitulo.gameObject.SetActive(false);
+        PosicionarHUD(textoRoundWinNome.rectTransform, 0f, -158f, 420f, 54f);
+        textoRoundWinNome.fontSize = 36f;
+        textoRoundWinNome.enableAutoSizing = true;
+        textoRoundWinNome.fontSizeMin = 25f;
+        textoRoundWinNome.alignment = TextAlignmentOptions.Center;
+        textoRoundWinNome.transform.SetAsLastSibling();
+        AtualizarArteRound();
+    }
+
+    void AtualizarArteRound()
+    {
+        if (imagemRoundWinArte == null) return;
+        if (imagemRoundWinEmpate != null)
+            imagemRoundWinEmpate.enabled = ultimoRoundEmpatado && imagemRoundWinEmpate.sprite != null;
+        imagemRoundWinArte.enabled = !ultimoRoundEmpatado;
+        if (ultimoRoundEmpatado) return;
+
+        string idioma = LanguageManager.Instance != null &&
+            LanguageManager.Instance.CurrentLanguage == LanguageManager.Language.English
+            ? "en" : "pt";
+        string caminho = "RoundWin/" + idioma + "_round_" + Mathf.Clamp(numeroUltimoRound, 1, 5);
+        Texture2D textura = Resources.Load<Texture2D>(caminho);
+        Sprite sprite = textura != null
+            ? Sprite.Create(textura, new Rect(0f, 0f, textura.width, textura.height),
+                new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect)
+            : Resources.Load<Sprite>(caminho);
+        imagemRoundWinArte.sprite = sprite;
+        imagemRoundWinArte.enabled = sprite != null;
     }
 
     void MostrarControlesTemporariamente()
@@ -340,13 +686,28 @@ public class GameManagerLuta : MonoBehaviour
 
     IEnumerator RotinaMostrarControles()
     {
-        if (controlesP1 != null) controlesP1.gameObject.SetActive(true);
-        if (controlesP2 != null) controlesP2.gameObject.SetActive(true);
+        AlternarControles(true);
 
-        yield return new WaitForSeconds(tempoExibirControles);
+        if (!manterControlesVisiveis)
+        {
+            yield return new WaitForSeconds(tempoExibirControles);
+            AlternarControles(false);
+        }
+    }
 
-        if (controlesP1 != null) controlesP1.gameObject.SetActive(false);
-        if (controlesP2 != null) controlesP2.gameObject.SetActive(false);
+    void AlternarControles(bool visiveis)
+    {
+        AlternarControle(controlesP1, "ArteControlesP1", visiveis);
+        AlternarControle(controlesP2, "ArteControlesP2", visiveis);
+    }
+
+    static void AlternarControle(TextMeshProUGUI texto, string nomeArte, bool visivel)
+    {
+        if (texto == null) return;
+        Transform arte = texto.transform.parent != null
+            ? texto.transform.parent.Find(nomeArte) : null;
+        if (arte != null) arte.gameObject.SetActive(visivel);
+        texto.gameObject.SetActive(visivel);
     }
 
     void AtualizarTextoRound()
@@ -423,10 +784,10 @@ public class GameManagerLuta : MonoBehaviour
     {
         switch (tecla)
         {
-            case "LeftArrow": return "←";
-            case "RightArrow": return "→";
-            case "UpArrow": return "↑";
-            case "DownArrow": return "↓";
+            case "LeftArrow": return "<";
+            case "RightArrow": return ">";
+            case "UpArrow": return "^";
+            case "DownArrow": return "v";
             case "Semicolon": return ";";
             default: return tecla;
         }
@@ -528,6 +889,12 @@ public class GameManagerLuta : MonoBehaviour
 
     void MostrarPainelFim(LutadorController2D vencedor)
     {
+        if (rotinaRetratosEmpate != null)
+        {
+            StopCoroutine(rotinaRetratosEmpate);
+            rotinaRetratosEmpate = null;
+        }
+
         // Esconde os personagens para não aparecerem atrás do painel
         if (player1 != null)
         {
@@ -543,10 +910,13 @@ public class GameManagerLuta : MonoBehaviour
         if (painelFim != null)
             painelFim.SetActive(true);
 
+        ConfigurarMolduraPainelVencedor();
+
         var lm = LanguageManager.Instance;
 
         // Texto 1 — palavra "VITÓRIA" / "VICTORY" (ou "EMPATE" / "DRAW")
         bool ehEmpate = vencedor == null;
+        DefinirImagemEmpate(painelFim, ehEmpate);
         string tituloPainel = ehEmpate
             ? (lm != null ? lm.GetText("FIM_EMPATE") : "Empate!")
             : (lm != null ? lm.GetText("FIM_VITORIA") : "VITÓRIA");
@@ -561,8 +931,7 @@ public class GameManagerLuta : MonoBehaviour
         {
             if (ehEmpate)
             {
-                textoNomeVencedor.text = "";
-                textoNomeVencedor.gameObject.SetActive(false);
+                AtualizarNomePersonagemEmpate(player1);
             }
             else
             {
@@ -575,34 +944,14 @@ public class GameManagerLuta : MonoBehaviour
             }
         }
 
-        // Rosto do vencedor
-        if (imagemRostoVencedor != null)
-        {
-            Sprite rosto = vencedor != null && vencedor.dadosPersonagem != null
-                ? vencedor.dadosPersonagem.spriteRosto
-                : null;
+        // No empate, começa mostrando o P1. A rotina alterna para o P2 logo em
+        // seguida, sem deixar o painel parado por muito tempo.
+        DefinirRetratoFim(ehEmpate ? player1 : vencedor);
 
-            if (rosto != null)
-            {
-                imagemRostoVencedor.sprite = rosto;
-                imagemRostoVencedor.gameObject.SetActive(true);
+        ConfigurarBalaoVencedor(ehEmpate ? player1 : vencedor, ehEmpate);
 
-                // Blindagem: essa imagem é só visual, nunca deveria interceptar
-                // clique/navegação. Se em algum momento um componente Selectable
-                // (Button, Toggle etc.) tiver sido adicionado nela sem querer no
-                // Inspector, desliga aqui — é exatamente esse tipo de coisa que
-                // rouba a seleção do teclado sem o mouse nunca ter tocado em nada.
-                Selectable selecionavelNaImagem = imagemRostoVencedor.GetComponent<Selectable>();
-                if (selecionavelNaImagem != null)
-                    selecionavelNaImagem.interactable = false;
-
-                imagemRostoVencedor.raycastTarget = false;
-            }
-            else
-            {
-                imagemRostoVencedor.gameObject.SetActive(false);
-            }
-        }
+        if (ehEmpate && player1 != null && player2 != null)
+            rotinaRetratosEmpate = StartCoroutine(AlternarRetratosEmpate());
 
         // Seleciona de verdade o primeiro botão real do painel pro teclado/controle
         // funcionar assim que a tela aparece — sem isso, nada está selecionado no
@@ -610,6 +959,260 @@ public class GameManagerLuta : MonoBehaviour
         Button primeiroBotao = botaoReiniciar != null ? botaoReiniciar : botaoVoltar;
         if (primeiroBotao != null)
             StartCoroutine(SelecionarBotaoNoProximoFrame(primeiroBotao.gameObject));
+    }
+
+    private Vector2 ObterTamanhoCorpoNoPainel(LutadorController2D vencedor, Sprite corpo)
+    {
+        if (vencedor == null || corpo == null || corpo.pixelsPerUnit <= 0f)
+            return new Vector2(184f, 335f);
+
+        Canvas canvas = painelFim != null ? painelFim.GetComponentInParent<Canvas>() : null;
+        CanvasScaler escalaCanvas = canvas != null ? canvas.GetComponent<CanvasScaler>() : null;
+        Camera cameraLuta = canvas != null && canvas.worldCamera != null
+            ? canvas.worldCamera
+            : Camera.main;
+
+        if (cameraLuta == null || !cameraLuta.orthographic)
+            return new Vector2(
+                corpo.rect.width / corpo.pixelsPerUnit * 90f * Mathf.Abs(vencedor.transform.lossyScale.x),
+                corpo.rect.height / corpo.pixelsPerUnit * 90f * Mathf.Abs(vencedor.transform.lossyScale.y));
+
+        float alturaReferencia = escalaCanvas != null
+            ? escalaCanvas.referenceResolution.y
+            : 1080f;
+        float pixelsPorUnidadeDeMundo = alturaReferencia / (cameraLuta.orthographicSize * 2f);
+        Vector3 escala = vencedor.transform.lossyScale;
+
+        return new Vector2(
+            corpo.rect.width / corpo.pixelsPerUnit * Mathf.Abs(escala.x) * pixelsPorUnidadeDeMundo,
+            corpo.rect.height / corpo.pixelsPerUnit * Mathf.Abs(escala.y) * pixelsPorUnidadeDeMundo);
+    }
+
+    private void ConfigurarMolduraPainelVencedor()
+    {
+        if (painelFim == null)
+            return;
+
+        Transform jogador = painelFim.transform.Find("jogador");
+        if (jogador == null)
+            return;
+
+        // O Image no próprio objeto "jogador" é o fundo legado. A moldura nova
+        // fica como filha desse container e deve continuar visível.
+        Image fundoLegado = jogador.GetComponent<Image>();
+        if (fundoLegado != null)
+            fundoLegado.enabled = false;
+
+        Image[] imagensDaMoldura = jogador.GetComponentsInChildren<Image>(true);
+        for (int i = 0; i < imagensDaMoldura.Length; i++)
+        {
+            Image imagem = imagensDaMoldura[i];
+            if (imagem == null || imagem == fundoLegado || imagem == imagemRostoVencedor)
+                continue;
+
+            imagem.enabled = true;
+            imagem.raycastTarget = false;
+            imagem.transform.SetAsFirstSibling();
+        }
+    }
+
+    private void ConfigurarBalaoVencedor(LutadorController2D personagem, bool empate)
+    {
+        if (painelFim == null || spriteBalaoVencedor == null)
+            return;
+
+        Transform existente = painelFim.transform.Find("BalaoVencedor");
+        if (existente == null)
+        {
+            GameObject objeto = new GameObject("BalaoVencedor", typeof(RectTransform), typeof(Image));
+            objeto.transform.SetParent(painelFim.transform, false);
+            existente = objeto.transform;
+        }
+
+        imagemBalaoVencedor = existente.GetComponent<Image>();
+        if (imagemBalaoVencedor == null)
+            imagemBalaoVencedor = existente.gameObject.AddComponent<Image>();
+
+        RectTransform rect = existente as RectTransform;
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        // Mantém o balão ao lado do personagem, sem cobrir o rosto nem o
+        // centro da moldura. A posição é compartilhada pelas duas cenas.
+        rect.anchoredPosition = new Vector2(250f, 155f);
+        rect.sizeDelta = new Vector2(350f, 180f);
+
+        imagemBalaoVencedor.sprite = spriteBalaoVencedor;
+        imagemBalaoVencedor.type = Image.Type.Simple;
+        imagemBalaoVencedor.preserveAspect = false;
+        imagemBalaoVencedor.color = Color.white;
+        imagemBalaoVencedor.raycastTarget = false;
+
+        Transform textoExistente = existente.Find("Texto");
+        if (textoExistente == null)
+        {
+            GameObject textoObjeto = new GameObject("Texto", typeof(RectTransform), typeof(TextMeshProUGUI));
+            textoObjeto.transform.SetParent(existente, false);
+            textoExistente = textoObjeto.transform;
+        }
+
+        textoBalaoVencedor = textoExistente.GetComponent<TextMeshProUGUI>();
+        if (textoBalaoVencedor == null)
+            textoBalaoVencedor = textoExistente.gameObject.AddComponent<TextMeshProUGUI>();
+
+        RectTransform rectTexto = textoExistente as RectTransform;
+        rectTexto.anchorMin = new Vector2(0.13f, 0.18f);
+        rectTexto.anchorMax = new Vector2(0.92f, 0.84f);
+        rectTexto.offsetMin = Vector2.zero;
+        rectTexto.offsetMax = Vector2.zero;
+
+        if (textoNomeVencedor != null)
+            textoBalaoVencedor.font = textoNomeVencedor.font;
+        textoBalaoVencedor.fontSize = 24f;
+        textoBalaoVencedor.alignment = TextAlignmentOptions.Center;
+        textoBalaoVencedor.enableWordWrapping = true;
+        textoBalaoVencedor.overflowMode = TextOverflowModes.Overflow;
+        textoBalaoVencedor.color = new Color(0.08f, 0.08f, 0.12f, 1f);
+        textoBalaoVencedor.raycastTarget = false;
+        textoBalaoVencedor.text = empate
+            ? ObterFraseEmpate(personagem)
+            : ObterFraseVencedor(personagem);
+        existente.SetAsLastSibling();
+    }
+
+    private void DefinirImagemEmpate(GameObject painel, bool empate)
+    {
+        if (painel == null)
+            return;
+
+        LocalizedImage[] imagens = painel.GetComponentsInChildren<LocalizedImage>(true);
+        for (int i = 0; i < imagens.Length; i++)
+            imagens[i].DefinirEmpate(empate);
+    }
+
+    private void DefinirRetratoFim(LutadorController2D personagem)
+    {
+        if (imagemRostoVencedor == null)
+            return;
+
+        Sprite corpo = personagem != null && personagem.dadosPersonagem != null
+            ? personagem.dadosPersonagem.spriteCorpo
+            : null;
+
+        if (corpo == null && personagem != null && personagem.dadosPersonagem != null &&
+            personagem.dadosPersonagem.framesIdle != null && personagem.dadosPersonagem.framesIdle.Length > 0)
+            corpo = personagem.dadosPersonagem.framesIdle[0];
+
+        if (corpo == null)
+        {
+            imagemRostoVencedor.gameObject.SetActive(false);
+            return;
+        }
+
+        imagemRostoVencedor.sprite = corpo;
+        imagemRostoVencedor.preserveAspect = false;
+        imagemRostoVencedor.rectTransform.anchoredPosition = new Vector2(0f, 10f);
+        imagemRostoVencedor.rectTransform.sizeDelta = ObterTamanhoCorpoNoPainel(personagem, corpo);
+        imagemRostoVencedor.gameObject.SetActive(true);
+        imagemRostoVencedor.transform.SetAsLastSibling();
+
+        Selectable selecionavelNaImagem = imagemRostoVencedor.GetComponent<Selectable>();
+        if (selecionavelNaImagem != null)
+            selecionavelNaImagem.interactable = false;
+
+        imagemRostoVencedor.raycastTarget = false;
+    }
+
+    private void AtualizarNomePersonagemEmpate(LutadorController2D personagem)
+    {
+        if (textoNomeVencedor == null)
+            return;
+
+        if (personagem == null)
+        {
+            textoNomeVencedor.text = "";
+            textoNomeVencedor.gameObject.SetActive(false);
+            return;
+        }
+
+        string lado = personagem == player1 ? "P1" : "P2";
+        string nome = personagem.dadosPersonagem != null
+            ? personagem.dadosPersonagem.nomePersonagem
+            : lado;
+        textoNomeVencedor.text = nome + " - " + lado;
+        textoNomeVencedor.gameObject.SetActive(true);
+    }
+
+    private IEnumerator AlternarRetratosEmpate()
+    {
+        bool mostrarP1 = true;
+        float intervalo = Mathf.Max(0.5f, intervaloRetratosEmpate);
+
+        while (lutaTerminou && painelFim != null && painelFim.activeInHierarchy)
+        {
+            yield return new WaitForSecondsRealtime(intervalo);
+            mostrarP1 = !mostrarP1;
+
+            LutadorController2D personagem = mostrarP1 ? player1 : player2;
+            DefinirRetratoFim(personagem);
+            AtualizarNomePersonagemEmpate(personagem);
+            if (textoBalaoVencedor != null)
+                textoBalaoVencedor.text = ObterFraseEmpate(personagem);
+        }
+
+        rotinaRetratosEmpate = null;
+    }
+
+    private string ObterFraseVencedor(LutadorController2D vencedor)
+    {
+        bool portugues = LanguageManager.Instance == null ||
+            LanguageManager.Instance.CurrentLanguage == LanguageManager.Language.Portuguese;
+        string nome = vencedor != null && vencedor.dadosPersonagem != null
+            ? vencedor.dadosPersonagem.nomePersonagem
+            : string.Empty;
+
+        if (nome.IndexOf("Jamanta", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            return portugues
+                ? "Errar também faz parte de aprender."
+                : "Making mistakes is part of learning.";
+
+        if (nome.IndexOf("Diego", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            return EscolherFrase(portugues ? FRASES_DIEGO_VITORIA_PT : FRASES_DIEGO_VITORIA_EN);
+
+        return portugues
+            ? "Aprender abre novas possibilidades."
+            : "Learning opens new possibilities.";
+    }
+
+    private string ObterFraseEmpate(LutadorController2D personagem)
+    {
+        bool portugues = LanguageManager.Instance == null ||
+            LanguageManager.Instance.CurrentLanguage == LanguageManager.Language.Portuguese;
+        string nome = personagem != null && personagem.dadosPersonagem != null
+            ? personagem.dadosPersonagem.nomePersonagem
+            : string.Empty;
+
+        if (nome.IndexOf("Jamanta", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            return portugues
+                ? "Ninguém venceu. Ainda dá para aprender com essa luta."
+                : "No one won. There is still more to learn from this fight.";
+
+        if (nome.IndexOf("Diego", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            return EscolherFrase(portugues ? FRASES_DIEGO_EMPATE_PT : FRASES_DIEGO_EMPATE_EN);
+
+        if (nome.IndexOf("Renata", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            return portugues
+                ? "Empatamos! Na próxima, eu vou com tudo."
+                : "It's a draw! Next time, I'll give it my all.";
+
+        return portugues
+            ? "Ficou tudo igual. Quem sabe na próxima?"
+            : "It's a tie. Maybe next time?";
+    }
+
+    private static string EscolherFrase(string[] frases)
+    {
+        return frases[Random.Range(0, frases.Length)];
     }
 
     IEnumerator SelecionarBotaoNoProximoFrame(GameObject botao)
@@ -627,23 +1230,14 @@ public class GameManagerLuta : MonoBehaviour
     {
         if (painelRoundWin == null) return;
 
-        var lm = LanguageManager.Instance;
-
-        // Texto 1 — "VENCEDOR" / "WINNER" (ou "EMPATE")
-        string titulo;
-        if (string.IsNullOrEmpty(nomeVencedor))
-            titulo = lm != null ? lm.GetText("ROUND_DRAW") : "Empate";
-        else
-            titulo = lm != null ? lm.GetText("ROUND_VENCEDOR") : "VENCEDOR";
-
-        if (textoRoundWinTitulo != null)
-        {
-            textoRoundWinTitulo.text = titulo;
-        }
+        ultimoRoundEmpatado = string.IsNullOrEmpty(nomeVencedor);
+        numeroUltimoRound = round;
+        AtualizarTextoPainelRound();
 
         // Texto 2 — "Nome - P1" ou "Nome - P2"
         if (textoRoundWinNome != null)
         {
+            textoRoundWinNome.fontSize = 32f;
             if (string.IsNullOrEmpty(nomeVencedor) || vencedorObj == null)
             {
                 textoRoundWinNome.text = "";
@@ -658,10 +1252,24 @@ public class GameManagerLuta : MonoBehaviour
         }
 
         // Campo legado
-        if (textoRoundWin != null)
-            textoRoundWin.text = titulo;
-
         painelRoundWin.SetActive(true);
+        DefinirImagemEmpate(painelRoundWin, string.IsNullOrEmpty(nomeVencedor));
+        AtualizarArteRound();
+    }
+
+    void AtualizarTextoPainelRound()
+    {
+        string titulo = ultimoRoundEmpatado
+            ? TextoHUD("ROUND_DRAW_TITLE", "RODADA EMPATADA")
+            : TextoHUD("ROUND_LABEL", "Rodada").ToUpperInvariant() + " " + numeroUltimoRound;
+        if (textoRoundWinTitulo != null)
+        {
+            textoRoundWinTitulo.text = titulo;
+            textoRoundWinTitulo.gameObject.SetActive(ultimoRoundEmpatado);
+        }
+        if (textoRoundWin != null && ultimoRoundEmpatado)
+            textoRoundWin.text = titulo;
+        AtualizarArteRound();
     }
 
     IEnumerator ProximoRoundDepois(float tempoEspera)
