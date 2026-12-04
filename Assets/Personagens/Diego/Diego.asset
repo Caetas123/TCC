@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Diego
   m_EditorClassIdentifier: 
   nomePersonagem: Diego
-  spriteCorpo: {fileID: -698024394781970378, guid: 8aff1dabfaa2ff04ba8e9cfcd41127f0, type: 3}
+  spriteCorpo: {fileID: -3943748194325502948, guid: a2c48164b293adb408c484f447c41c92, type: 3}
   spriteRosto: {fileID: 5651683182836938599, guid: 9c6a8ae57a2c2584da546f5b938b1ce6, type: 3}
   vidaMax: 100
   energiaMax: 100
@@ -21,9 +21,9 @@ MonoBehaviour:
   forcaPulo: 12
   danoAtaque: 10
   alcanceAtaque: 2.5
-  custoAtaque: 5
+  custoAtaque: 1
   alcanceAtaqueFollowThrough: 1.2
-  danoEspecial: 25
+  danoEspecial: 15
   alcanceEspecial: 2.5
   tipoGastoEspecial: 2
   custoEspecial: 25
@@ -53,7 +53,7 @@ MonoBehaviour:
   forcaRecuoUltimate: 6
   duracaoRecuoUltimate: 0.25
   podeSeMoverDuranteAtaque: 1
-  multiplicadorMovimentoAtaque: 0.2
+  multiplicadorMovimentoAtaque: 0.35
   podeSeMoverDuranteEspecial: 1
   multiplicadorMovimentoEspecial: 0.2
   podeSeMoverDuranteUltimate: 0
@@ -75,7 +75,7 @@ MonoBehaviour:
   framesIdle:
   - {fileID: -3943748194325502948, guid: a2c48164b293adb408c484f447c41c92, type: 3}
   - {fileID: 4430578856213414250, guid: 6b9a39fbeb2c4eb4dbc1309f471f0155, type: 3}
-  fpsIdle: 2.5
+  fpsIdle: 1.666667
   framesIdleFogo:
   - {fileID: -3943748194325502948, guid: 4ffc43acf16cb08469563a8e4bc80420, type: 3}
   - {fileID: 4430578856213414250, guid: ba68dd00d76c9f146bf87685a59b1bd4, type: 3}
@@ -128,9 +128,14 @@ MonoBehaviour:
   fpsDeath: 8
   somAtaqueInicio: {fileID: 8300000, guid: 6208c7de16a47db49ba008b0b11688a1, type: 3}
   somAtaqueImpacto: {fileID: 8300000, guid: 072630947a9b069488ec1ff42ce40dc7, type: 3}
-  somEspecial: {fileID: 0}
+  somEspecial: {fileID: 8300000, guid: ba4312a0698cee2469f56d04836ebe95, type: 3}
   somUltimate: {fileID: 0}
   somHit: {fileID: 8300000, guid: b8e6e10f548e0d54b9532f73369a07d2, type: 3}
+  somImpactoFogo: {fileID: 8300000, guid: a6c9090a70acd2f428cd9080bbc00158, type: 3}
+  somAoPegarFogo: {fileID: 8300000, guid: ba4312a0698cee2469f56d04836ebe95, type: 3}
+  somHitBloqueado: {fileID: 8300000, guid: c1e3c15362c8c8344b0428121a11eff4, type: 3}
+  somImpactoRachadura: {fileID: 0}
+  somQuebraFrascoCarriero: {fileID: 0}
   somMorte: {fileID: 0}
   somPassos: {fileID: 8300000, guid: ca0356d99355ac14f89529231a913271, type: 3}
   somPulo: {fileID: 0}

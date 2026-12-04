@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b4522f535474254fbb5f3f171156e92, type: 3}
+  m_Name: Carriero
+  m_EditorClassIdentifier:
+  nomePersonagem: Carriero
+  spriteCorpo: {fileID: 5117432720518446205, guid: ca5c5cc68271a4b48a55c565c1155624, type: 3}
+  spriteRosto: {fileID: 7730845203187723401, guid: ca5c5cc68271a4b48a55c565c1155624, type: 3}
+  vidaMax: 100
+  energiaMax: 100
+  velocidade: 8
+  forcaPulo: 12
+  danoAtaque: 10
+  alcanceAtaque: 2.5
+  custoAtaque: 1
+  danoEspecial: 22
+  alcanceEspecial: 3
+  tipoGastoEspecial: 2
+  custoEspecial: 25
+  usaEspecialCarriero: 1
+  framesSpecialBeber:
+  - {fileID: 62935292589231642, guid: a2f1b74e1376d224299cb0eed049d2a5, type: 3}
+  - {fileID: -5186321985044813571, guid: e801aad50d5bfeb49a8f70548684da6a, type: 3}
+  - {fileID: -5653195361094795859, guid: d671605886460a34092717bb20421282, type: 3}
+  - {fileID: 7226717344586143486, guid: 6d15d37a85792774b8565d3e7280b324, type: 3}
+  - {fileID: 7226717344586143486, guid: 6d15d37a85792774b8565d3e7280b324, type: 3}
+  - {fileID: -4365144190973635278, guid: bbd78e7a863ce65458f775daba214852, type: 3}
+  danoQueimacaoPorSegundo: 3
+  danoUltimate: 57
+  alcanceUltimate: 8
+  tipoUsoUltimate: 0
+  custoUltimate: 100
+  usaUltimateFrascosCarriero: 1
+  framesFrascoUltimateCarriero:
+  - {fileID: 137211373137560696, guid: 8146e4cd17e94d64ebd499ad0ed419e9, type: 3}
+  - {fileID: 2107337304629444690, guid: fb060ee7dbcdada4684e8a7c5669c374, type: 3}
+  - {fileID: 5722584662295545353, guid: af42d0bb77329ba40814629f9f4a072a, type: 3}
+  - {fileID: -1979316317440957640, guid: f3287d12ee0481f46a2f454a6cd41ffe, type: 3}
+  danoDiretoFrascoCarriero: 7
+  raioEfeitoChaoFrascoCarriero: 1.35
+  framesIdle:
+  - {fileID: 5117432720518446205, guid: ca5c5cc68271a4b48a55c565c1155624, type: 3}
+  - {fileID: -1228514682962093000, guid: 8a93c8158a6593942bf7b4f8525a16b6, type: 3}
+  fpsIdle: 3
+  framesMove:
+  - {fileID: 7449039478227716049, guid: 572bfd6a41ca5684dab7bff7fa2cf436, type: 3}
+  - {fileID: -7750994285324221200, guid: 5753376ab2971cb42bf4191458ea2737, type: 3}
+  - {fileID: 3585722183214089459, guid: 40a15d4806163f84f983d1656712c9aa, type: 3}
+  fpsMove: 8
+  framesJump:
+  - {fileID: 5117432720518446205, guid: ca5c5cc68271a4b48a55c565c1155624, type: 3}
+  framesDefend:
+  - {fileID: 714397279306784977, guid: 46380720bb6b0a74a989e67d4867cd4a, type: 3}
+  framesAttack:
+  - {fileID: -5931579226419047965, guid: 29d1b9aa14b416c408b381a12bfa33e7, type: 3}
+  - {fileID: 304630102886594947, guid: 6c6d41faa2480c6459c5b79479f6f7bd, type: 3}
+  - {fileID: -3058096494231535567, guid: a81fce5c0952d7b47979ea7451f23384, type: 3}
+  - {fileID: -5931579226419047965, guid: 29d1b9aa14b416c408b381a12bfa33e7, type: 3}
+  framesArremesso:
+  - {fileID: -5931579226419047965, guid: 29d1b9aa14b416c408b381a12bfa33e7, type: 3}
+  - {fileID: 304630102886594947, guid: 6c6d41faa2480c6459c5b79479f6f7bd, type: 3}
+  fpsAttack: 8
+  frameInicioHitbox: 1
+  frameFollowThrough: -1
+  framesSpecial:
+  - {fileID: 2870134422057995289, guid: 6384a5e4b6d3aae489ed884a5d03bac1, type: 3}
+  - {fileID: 680998466956054784, guid: d2266d62c89e88642ac901a6b3a76b34, type: 3}
+  - {fileID: 2870134422057995289, guid: 6384a5e4b6d3aae489ed884a5d03bac1, type: 3}
+  - {fileID: 680998466956054784, guid: d2266d62c89e88642ac901a6b3a76b34, type: 3}
+  fpsSpecial: 8
+  framesUltimate:
+  - {fileID: 5983670342548097805, guid: 78797725148fc4b44add53ac012c6921, type: 3}
+  - {fileID: 2617060782994030819, guid: 0ca81f7b8eab44f48b333991032d8b0c, type: 3}
+  fpsUltimate: 8
+  framesHit:
+  - {fileID: 5117432720518446205, guid: ca5c5cc68271a4b48a55c565c1155624, type: 3}
+  - {fileID: -1228514682962093000, guid: 8a93c8158a6593942bf7b4f8525a16b6, type: 3}
+  fpsHit: 8
+  framesDeath:
+  - {fileID: -1228514682962093000, guid: 8a93c8158a6593942bf7b4f8525a16b6, type: 3}
+  fpsDeath: 8
+  somAtaqueInicio: {fileID: 8300000, guid: edcd733df3926bf428cd44d081fc1b84, type: 3}
+  somAtaqueImpacto: {fileID: 8300000, guid: edcd733df3926bf428cd44d081fc1b84, type: 3}
+  somEspecial: {fileID: 8300000, guid: f950befeb9b86ff4e876dc297ec444b0, type: 3}
+  somUltimate: {fileID: 8300000, guid: 072630947a9b069488ec1ff42ce40dc7, type: 3}
+  somHit: {fileID: 8300000, guid: b8e6e10f548e0d54b9532f73369a07d2, type: 3}
+  somImpactoFogo: {fileID: 0}
+  somAoPegarFogo: {fileID: 8300000, guid: ba4312a0698cee2469f56d04836ebe95, type: 3}
+  somHitBloqueado: {fileID: 8300000, guid: c1e3c15362c8c8344b0428121a11eff4, type: 3}
+  somImpactoRachadura: {fileID: 0}
+  somQuebraFrascoCarriero: {fileID: 8300000, guid: 944986ef121554a48ba4d0599eea8a2d, type: 3}
+  somMorte: {fileID: 8300000, guid: b8e6e10f548e0d54b9532f73369a07d2, type: 3}
+  somPassos: {fileID: 8300000, guid: ca0356d99355ac14f89529231a913271, type: 3}
+  somPulo: {fileID: 0}
+  somPouso: {fileID: 8300000, guid: ca0356d99355ac14f89529231a913271, type: 3}
+  volumeEfeitos: 1
+  pitchEfeitos: 1
+  volumePassos: 0.3
+  volumePulo: 1
+  volumePouso: 0.25
+  volumeAtaqueInicio: 0.65
+  volumeAtaqueImpacto: 0.8
+  volumeEspecial: 0.8
+  volumeUltimate: 0.8
+  volumeHit: 1
+  volumeMorte: 1

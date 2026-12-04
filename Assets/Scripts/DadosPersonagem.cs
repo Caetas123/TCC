@@ -31,7 +31,7 @@ public class DadosPersonagem : ScriptableObject
     [Header("Ataque normal")]
     public int danoAtaque = 10;
     public float alcanceAtaque = 2f;
-    public float custoAtaque = 5f;
+    public float custoAtaque = 1f;
     [Tooltip("Alcance do frame de follow-through (frame 3) — recomendado ~60% do alcance normal")]
     public float alcanceAtaqueFollowThrough = 1.2f;
 
@@ -40,6 +40,21 @@ public class DadosPersonagem : ScriptableObject
     public float alcanceEspecial = 2.5f;
     public TipoGastoEspecial tipoGastoEspecial = TipoGastoEspecial.GastoFixo;
     public float custoEspecial = 25f;
+
+    [Header("Especial do Carriero — efeito preparado")]
+    public bool usaEspecialCarriero = false;
+    [Tooltip("Animação ao consumir o efeito preparado: 1, 2, 3, 4, 4, 5.")]
+    public Sprite[] framesSpecialBeber;
+
+    [Header("Especial — Projétil de tinta (Renata)")]
+    public bool usaProjetilTintaEspecial = false;
+    [Tooltip("Opcional. Vazio usa uma bola de tinta pixelada gerada em tempo de execução.")]
+    public Sprite spriteProjetilTinta;
+    public float velocidadeProjetilTinta = 7.5f;
+    public float impulsoVerticalProjetilTinta = 1.2f;
+    public float gravidadeProjetilTinta = 0.7f;
+    [Tooltip("Índice na sequência framesSpecial (começa em zero). Na sequência da Renata, 5 corresponde ao desenho 4.")]
+    public int frameDisparoProjetilTinta = 5;
 
     [Header("Especial Única — Salto + Rachadura (ex: Jamanta)")]
     [Tooltip("Sprite da rachadura que aparece no chão. Deixe VAZIO pra esse personagem usar o especial padrão (dano simples à distância).")]
@@ -64,6 +79,22 @@ public class DadosPersonagem : ScriptableObject
     public int quantidadePulsosRaioUltimate = 1;
     public float alcanceUltimate = 3f;
     public TipoUsoUltimate tipoUsoUltimate = TipoUsoUltimate.BarraCheia;
+
+    [Header("Ultimate do Carriero — três frascos")]
+    public bool usaUltimateFrascosCarriero = false;
+    [Tooltip("Quatro frames do frasco girando no ar.")]
+    public Sprite[] framesFrascoUltimateCarriero;
+    [Min(1)] public int danoDiretoFrascoCarriero = 7;
+    [Min(0.1f)] public float raioEfeitoChaoFrascoCarriero = 1.35f;
+
+    [Header("Ultimate único — Paleta de tinta (Renata)")]
+    public bool usaPaletaTintaUltimate = false;
+    [Min(1)]
+    [Tooltip("Dano de cada bola da paleta. O ultimate solta até 15 bolas em 30 segundos.")]
+    public int danoBolaUltimate = 4;
+    public Sprite[] framesPaletaUltimate;
+    [Tooltip("Índice na sequência de framesUltimate (começa em zero). Na sequência 1,2,3,3,4,5, o índice 4 mostra o sprite 4.")]
+    [Min(0)] public int indiceCriacaoPaletaUltimate = 4;
 
     // ── Ultimate Único — Espada Cravada + Lava (ex: Diego) ───────────────────
     // Diferente do ultimate padrão, esse crava a espada em chamas no chão (a
@@ -100,6 +131,8 @@ public class DadosPersonagem : ScriptableObject
     [Range(0f, 1f)]
     [Tooltip("A que altura do corpo o raio sai, como FRAÇÃO da altura real do personagem na cena (0 = pé, 1 = topo da cabeça) — não é um valor fixo, porque a escala dos personagens muda de cena pra cena")]
     public float fracaoAlturaRaioUltimate = 0.7f;
+    [Tooltip("Ajuste fino da origem do raio em relação ao corpo. X acompanha a direção que o personagem está olhando; Y acompanha o personagem mesmo quando ele está no ar.")]
+    public Vector2 ajusteOrigemRaioUltimate = Vector2.zero;
     [Tooltip("Duração (segundos) do crescimento do raio, saindo da origem até alcançar o alvo — rápido e natural, não instantâneo (tipo o corte em pedaços da rachadura, só que revelado por escala em vez de pedaços fixos)")]
     public float duracaoCrescimentoRaio = 0.08f;
     [Tooltip("Atraso (segundos) entre o raio terminar de crescer e o dano realmente acertar — só pra dar uma sensação extra de impacto, além do próprio crescimento")]
@@ -207,6 +240,10 @@ public class DadosPersonagem : ScriptableObject
     [Tooltip("Variante com a espada em chamas (especial alternável ativo). Vazio = usa os frames normais acima.")]
     public Sprite[] framesAttackFogo;
 
+    [Header("Animação — Arremesso de objeto")]
+    [Tooltip("Dois frames: preparar e lançar. Vazio usa a animação padrão do personagem.")]
+    public Sprite[] framesArremesso;
+
     [Header("Animação — Special (especial) — toca uma vez")]
     public Sprite[] framesSpecial;
     public float fpsSpecial = 12f;
@@ -237,6 +274,16 @@ public class DadosPersonagem : ScriptableObject
     [Header("Sons — Dano e morte")]
     [Tooltip("Som ao receber dano")]
     public AudioClip somHit;
+    [Tooltip("Som alternativo quando um golpe de fogo acerta este personagem")]
+    public AudioClip somImpactoFogo;
+    [Tooltip("Som tocado quando este personagem começa a queimar")]
+    public AudioClip somAoPegarFogo;
+    [Tooltip("Som tocado ao bloquear um golpe")]
+    public AudioClip somHitBloqueado;
+    [Tooltip("Som do impacto inicial da rachadura do especial do Jamanta")]
+    public AudioClip somImpactoRachadura;
+    [Tooltip("Som do frasco quebrando no impacto do ultimate do Carriero")]
+    public AudioClip somQuebraFrascoCarriero;
     [Tooltip("Som de morte do personagem")]
     public AudioClip somMorte;
 

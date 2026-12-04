@@ -21,10 +21,11 @@ MonoBehaviour:
   forcaPulo: 12
   danoAtaque: 10
   alcanceAtaque: 2.5
-  custoAtaque: 6
+  custoAtaque: 1
   alcanceAtaqueFollowThrough: 1.2
-  multiplicadorMovimentoAtaque: 0.1
-  danoEspecial: 25
+  podeSeMoverDuranteAtaque: 1
+  multiplicadorMovimentoAtaque: 0.35
+  danoEspecial: 14
   alcanceEspecial: 2.5
   tipoGastoEspecial: 2
   custoEspecial: 30
@@ -33,7 +34,7 @@ MonoBehaviour:
   raioRachadura: 1.5
   quantidadeRachaduras: 3
   intervaloRachaduras: 0.5
-  multiplicadorDanoRachadura: 1.5
+  multiplicadorDanoRachadura: 1.25
   duracaoHitboxRachadura: 0.2
   danoUltimate: 12
   quantidadePulsosRaioUltimate: 5
@@ -42,6 +43,7 @@ MonoBehaviour:
   spriteRaioUltimate: {fileID: 1273242584523100952, guid: ca75610c65b93cc468bad14139dbc3c6, type: 3}
   frameLancamentoRaioUltimate: 4
   fracaoAlturaRaioUltimate: 0.65
+  ajusteOrigemRaioUltimate: {x: 0.17, y: -0.15}
   duracaoCrescimentoRaio: 0.08
   delayRaioUltimate: 0.05
   duracaoVisualRaioUltimate: 1
@@ -98,14 +100,19 @@ MonoBehaviour:
   framesDeath: []
   fpsDeath: 8
   somAtaqueInicio: {fileID: 8300000, guid: edcd733df3926bf428cd44d081fc1b84, type: 3}
-  somAtaqueImpacto: {fileID: 0}
-  somEspecial: {fileID: 0}
-  somUltimate: {fileID: 0}
+  somAtaqueImpacto: {fileID: 8300000, guid: edcd733df3926bf428cd44d081fc1b84, type: 3}
+  somEspecial: {fileID: 8300000, guid: edcd733df3926bf428cd44d081fc1b84, type: 3}
+  somUltimate: {fileID: 8300000, guid: edcd733df3926bf428cd44d081fc1b84, type: 3}
   somHit: {fileID: 8300000, guid: b8e6e10f548e0d54b9532f73369a07d2, type: 3}
+  somImpactoFogo: {fileID: 0}
+  somAoPegarFogo: {fileID: 8300000, guid: ba4312a0698cee2469f56d04836ebe95, type: 3}
+  somHitBloqueado: {fileID: 8300000, guid: c1e3c15362c8c8344b0428121a11eff4, type: 3}
+  somImpactoRachadura: {fileID: 8300000, guid: 6ae0dfc1522df3342907bb154acfa6f1, type: 3}
+  somQuebraFrascoCarriero: {fileID: 0}
   somMorte: {fileID: 0}
   somPassos: {fileID: 8300000, guid: 2a01b9ec03bfb6d4fb15ef41d6fd0ff5, type: 3}
-  somPulo: {fileID: 0}
-  somPouso: {fileID: 0}
+  somPulo: {fileID: 8300000, guid: 2a01b9ec03bfb6d4fb15ef41d6fd0ff5, type: 3}
+  somPouso: {fileID: 8300000, guid: 2a01b9ec03bfb6d4fb15ef41d6fd0ff5, type: 3}
   volumeEfeitos: 1
   pitchEfeitos: 1
   volumePassos: 0.33

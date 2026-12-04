@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using TMPro;
 
 public class LutadorController2D : MonoBehaviour
 {
@@ -43,16 +44,15 @@ public class LutadorController2D : MonoBehaviour
     [Header("Teclas atuais")]
     [SerializeField] private KeyCode teclaEsquerda;
     [SerializeField] private KeyCode teclaDireita;
-    [SerializeField] private KeyCode teclaPular;
     [SerializeField] private KeyCode teclaAtaque;
     [SerializeField] private KeyCode teclaEspecial;
     [SerializeField] private KeyCode teclaUltimate;
     [SerializeField] private KeyCode teclaDefender;
+    [SerializeField] private KeyCode teclaInteracao;
 
     [Header("Controle de videogame")]
     [Tooltip("Deixe vazio para evitar conflito com o teclado.")]
     [SerializeField] private string eixoHorizontalControle = "";
-    [SerializeField] private KeyCode botaoPularControle = KeyCode.None;
     [SerializeField] private KeyCode botaoAtaqueControle = KeyCode.None;
     [SerializeField] private KeyCode botaoEspecialControle = KeyCode.None;
     [SerializeField] private KeyCode botaoUltimateControle = KeyCode.None;
@@ -68,6 +68,14 @@ public class LutadorController2D : MonoBehaviour
     [Tooltip("AudioSource dedicado ao som de passos (loop) — separado do audioSource principal para não ter conflito de pitch/volume. Se não atribuído, cria automaticamente")]
     public AudioSource audioSourcePassos;
 
+    [Header("Feedback de combate")]
+    [Tooltip("Mostra dano e bloqueio diretamente sobre o alvo. Deixe ativo para facilitar a leitura dos golpes.")]
+    public bool mostrarFeedbackCombate = true;
+    public Color corFeedbackAcerto = new Color(1f, 0.9f, 0.25f, 1f);
+    public Color corFeedbackCura = new Color(0.35f, 0.95f, 0.5f, 1f);
+    public Color corFeedbackBloqueado = new Color(0.35f, 0.8f, 1f, 1f);
+    public Color corFeedbackErro = new Color(1f, 0.35f, 0.35f, 1f);
+
     // ── Estado de jogo ─────────────────────────────────────────────────────
     private bool estaNoChao;
     private bool defendendo;
@@ -77,7 +85,6 @@ public class LutadorController2D : MonoBehaviour
     // ── Inputs IA ─────────────────────────────────────────────────────────
     private float movimentoIA;
     private bool defesaIA;
-    private bool puloIASolicitado;
     private bool ataqueIASolicitado;
     private bool especialIASolicitado;
     private bool ultimateIASolicitado;
@@ -88,6 +95,12 @@ public class LutadorController2D : MonoBehaviour
     private int frameAtual = 0;
     private float cronometroFrame = 0f;
     private bool animacaoUmaVezAtiva = false;
+    private bool projetilTintaDisparadoNesteEspecial = false;
+    private bool somPincelTocadoNesteEspecial = false;
+    private bool paletaCriadaNesteUltimate = false;
+    private bool frascosCarrieroArremessadosNesteUltimate = false;
+    private AudioClip somPincelCurto;
+    private AudioClip origemSomPincelCurto;
 
     // ── Controle de dano do ataque por frame ──────────────────────────────
     private enum FaseAtaque { Windup, Hit, FollowThrough }
@@ -103,6 +116,16 @@ public class LutadorController2D : MonoBehaviour
     // não mexe em nada — a própria coroutine da habilidade controla tudo
     // (estado, frame, física) do início ao fim, sem o resto do script interferir.
     private bool emHabilidadeUnica = false;
+    // Invalida o salto e suas coroutines filhas quando a luta troca de round.
+    private int geracaoHabilidadeUnica;
+
+    // Interação de cenário: enquanto o círculo de uso é concluído, o lutador
+    // fica parado e os frames de pegar/levantar/preparar/arremessar/retornar
+    // assumem temporariamente o SpriteRenderer principal.
+    private bool emInteracaoObjeto = false;
+    private SpriteRenderer rendererInteracao;
+    private Coroutine rotinaInteracaoObjeto;
+    private bool rendererAtivoAntesInteracao;
 
     // Pedaços de rachadura ainda na tela — destruídos todos juntos e rápido
     // quando a habilidade termina, em vez de cada um sumir sozinho depois de
@@ -123,6 +146,18 @@ public class LutadorController2D : MonoBehaviour
     // Guardada aqui pra poder reiniciar a contagem se levar outro golpe em chamas
     // antes da anterior acabar, em vez de empilhar múltiplas queimações somando dano.
     private Coroutine rotinaQueimacao;
+    private float tempoRestanteQueimacao;
+    private float acumuladorDanoQueimacao;
+    private int danoAtivoQueimacao;
+    private readonly System.Collections.Generic.List<GameObject> particulasFogoAtivas = new System.Collections.Generic.List<GameObject>();
+
+    public enum EfeitoCarriero { Nenhum, Fogo, Lentidao, Fraqueza }
+    private EfeitoCarriero efeitoPreparadoCarriero;
+    private bool bebendoEspecialCarriero;
+    private float lentidaoAte, fraquezaAte, velocidadeAte, forcaAte, recargaAte;
+    private SpriteRenderer losangoCarriero;
+    private SpriteRenderer overlayCarriero;
+    private static readonly Sprite[] spritesIconesCarriero = new Sprite[4];
 
     // ── Ultimate único — Raio com Recuo (ex: Jamanta) ────────────────────────
     // Somado à velocidade normal em FixedUpdate; RotinaRecuoUltimate decai isso
@@ -142,6 +177,7 @@ public class LutadorController2D : MonoBehaviour
     // Sem guardar essas referências, a animação era interrompida pelo Hit, mas
     // a coroutine continuava criando dano/efeito em segundo plano.
     private Coroutine rotinaUltimateAtiva;
+    private Coroutine rotinaRaioUltimate;
     private Coroutine rotinaRecuoUltimate;
     private GameObject efeitoUltimateAtivo;
 
@@ -187,6 +223,13 @@ public class LutadorController2D : MonoBehaviour
 
     void OnDestroy()
     {
+        CancelarUltimateAtivo();
+        CancelarHabilidadeUnica();
+        LimparQueimacao();
+        LimparEfeitosCarriero();
+        if (somPincelCurto != null)
+            Destroy(somPincelCurto);
+
         if (AudioManager.Instance != null)
             AudioManager.Instance.OnVolumeChanged -= AtualizarVolumeSomEmLoop;
     }
@@ -211,6 +254,15 @@ public class LutadorController2D : MonoBehaviour
 
         if (morreu) return;
 
+        if (emInteracaoObjeto)
+        {
+            movimento = 0f;
+            defendendo = false;
+            if (rb != null)
+                rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            return;
+        }
+
         if (controladoPorIA)
             LerInputsIA();
         else
@@ -221,6 +273,115 @@ public class LutadorController2D : MonoBehaviour
         VirarParaOponente();
         AtualizarAnimacao();
         AtualizarSons();
+    }
+
+    void LateUpdate()
+    {
+        if (spriteRenderer == null || morreu) return;
+        if (efeitoPreparadoCarriero != EfeitoCarriero.Nenhum)
+        {
+            if (losangoCarriero == null)
+            {
+                GameObject objeto = new GameObject("IconeEfeitoCarriero");
+                losangoCarriero = objeto.AddComponent<SpriteRenderer>();
+                objeto.transform.localScale = Vector3.one;
+            }
+            losangoCarriero.sprite = ObterSpriteIconeCarriero(efeitoPreparadoCarriero);
+            losangoCarriero.transform.position = new Vector3(spriteRenderer.bounds.center.x,
+                spriteRenderer.bounds.max.y + 0.36f, transform.position.z);
+            losangoCarriero.sortingLayerID = spriteRenderer.sortingLayerID;
+            losangoCarriero.sortingOrder = spriteRenderer.sortingOrder + 3;
+            losangoCarriero.color = Color.white;
+            losangoCarriero.enabled = spriteRenderer.enabled;
+        }
+        else if (losangoCarriero != null) losangoCarriero.enabled = false;
+
+        bool lento = Time.time < lentidaoAte;
+        bool fraco = Time.time < fraquezaAte;
+        if (lento || fraco)
+        {
+            if (overlayCarriero == null)
+            {
+                GameObject objeto = new GameObject("OverlayStatusCarriero");
+                objeto.transform.SetParent(spriteRenderer.transform, false);
+                overlayCarriero = objeto.AddComponent<SpriteRenderer>();
+            }
+            overlayCarriero.sprite = spriteRenderer.sprite;
+            overlayCarriero.flipX = spriteRenderer.flipX;
+            overlayCarriero.flipY = spriteRenderer.flipY;
+            overlayCarriero.sortingLayerID = spriteRenderer.sortingLayerID;
+            overlayCarriero.sortingOrder = spriteRenderer.sortingOrder + 1;
+            overlayCarriero.color = lento ? new Color(0.48f, 0.20f, 0.72f, 0.42f)
+                : new Color(0.48f, 0.50f, 0.54f, 0.48f);
+            overlayCarriero.enabled = spriteRenderer.enabled;
+        }
+        else if (overlayCarriero != null) overlayCarriero.enabled = false;
+    }
+
+    static Sprite ObterSpriteIconeCarriero(EfeitoCarriero efeito)
+    {
+        int indice = (int)efeito;
+        if (indice < 1 || indice > 3) return null;
+        if (spritesIconesCarriero[indice] != null) return spritesIconesCarriero[indice];
+        // Ícones pixelados: chama, ampulheta e escudo rachado. O símbolo
+        // identifica o efeito também quando a cor não é distinguível.
+        string[] desenho = efeito == EfeitoCarriero.Fogo ? new[]
+        {
+            ".....#.....", "....##.....", "...###.#...", "...#####...",
+            "..######...", ".########..", "..#######..", "...#####...",
+            "....###....", ".....#.....", "..........."
+        } : efeito == EfeitoCarriero.Lentidao ? new[]
+        {
+            ".#########.", "..#######..", "...#####...", "....###....",
+            ".....#.....", "....###....", "...#####...", "..#######..",
+            ".#########.", "...........", "..........."
+        } : new[]
+        {
+            "...#####...", "..#######..", ".#########.", ".####.####.",
+            ".###..####.", "..##.####..", "..###.###..", "...##.##...",
+            "....###....", ".....#.....", "..........."
+        };
+        const int tamanho = 15;
+        const int ladoSimbolo = 11;
+        Texture2D textura = new Texture2D(tamanho, tamanho, TextureFormat.RGBA32, false);
+        textura.filterMode = FilterMode.Point;
+        Color32[] pixels = new Color32[tamanho * tamanho];
+        Color32 principal = efeito == EfeitoCarriero.Fogo ? new Color32(235, 53, 20, 255) :
+            efeito == EfeitoCarriero.Lentidao ? new Color32(145, 62, 224, 255) :
+            new Color32(170, 176, 185, 255);
+        Color32 brilho = efeito == EfeitoCarriero.Fogo ? new Color32(255, 191, 48, 255) :
+            efeito == EfeitoCarriero.Lentidao ? new Color32(208, 151, 255, 255) :
+            new Color32(231, 234, 237, 255);
+        for (int y = 0; y < tamanho; y++)
+        for (int x = 0; x < tamanho; x++)
+        {
+            int distancia = Mathf.Abs(x - 7) + Mathf.Abs(y - 7);
+            if (distancia <= 9)
+                pixels[y * tamanho + x] = distancia >= 8 ? principal :
+                    new Color32(16, 17, 27, 235);
+            int sx = x - 2, sy = y - 2;
+            if (sx < 0 || sx >= ladoSimbolo || sy < 0 || sy >= ladoSimbolo)
+                continue;
+            bool cheio = desenho[ladoSimbolo - 1 - sy][sx] == '#';
+            if (cheio)
+                pixels[y * tamanho + x] = sy > 5 ? brilho : principal;
+        }
+        textura.SetPixels32(pixels);
+        textura.Apply(false, true);
+        spritesIconesCarriero[indice] = Sprite.Create(textura, new Rect(0, 0, tamanho, tamanho),
+            new Vector2(0.5f, 0.5f), 32f);
+        return spritesIconesCarriero[indice];
+    }
+
+    void LimparEfeitosCarriero()
+    {
+        efeitoPreparadoCarriero = EfeitoCarriero.Nenhum;
+        bebendoEspecialCarriero = false;
+        lentidaoAte = fraquezaAte = velocidadeAte = forcaAte = recargaAte = 0f;
+        if (losangoCarriero != null) Destroy(losangoCarriero.gameObject);
+        if (overlayCarriero != null) Destroy(overlayCarriero.gameObject);
+        losangoCarriero = null;
+        overlayCarriero = null;
     }
 
     // Para o som de passos (loop) e qualquer efeito ainda tocando neste lutador —
@@ -268,8 +429,16 @@ public class LutadorController2D : MonoBehaviour
         if (morreu) return;
         if (rb == null || dadosPersonagem == null) return;
 
+        if (emInteracaoObjeto)
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            return;
+        }
+
         float velocidadeX = movimento * dadosPersonagem.velocidade;
         velocidadeX *= ObterMultiplicadorMovimentoAtual();
+        if (Time.time < lentidaoAte) velocidadeX *= 0.7f;
+        if (Time.time < velocidadeAte) velocidadeX *= 1.3f;
 
         // Recuo do ultimate único (ex: Jamanta) — soma-se por cima do movimento
         // normal, decaindo sozinho até 0 (ver RotinaRecuoUltimate). Fica ANTES do
@@ -289,7 +458,11 @@ public class LutadorController2D : MonoBehaviour
             float dx = transform.position.x - oponente.transform.position.x;
             float distanciaX = Mathf.Abs(dx);
 
-            if (distanciaX < distanciaMinimaEntreLutadores && distanciaX > 0.0001f)
+            // No ar os lutadores podem passar um por cima do outro. O empurrão
+            // horizontal só vale quando os dois estão no chão; antes ele criava
+            // uma parede invisível e prendia o jogador no canto.
+            if (estaNoChao && oponente.estaNoChao &&
+                distanciaX < distanciaMinimaEntreLutadores && distanciaX > 0.0001f)
             {
                 float direcaoAfastamento = Mathf.Sign(dx);
                 float penetracao = distanciaMinimaEntreLutadores - distanciaX;
@@ -311,25 +484,34 @@ public class LutadorController2D : MonoBehaviour
     // ── Setup ──────────────────────────────────────────────────────────────
     public void AplicarDadosPersonagem()
     {
+        CancelarHabilidadeUnica();
         if (dadosPersonagem == null) return;
 
+        ProjetilTintaEspecial.LimparTodos();
+        PaletaUltimateRenata.LimparTodos();
+        FrascoUltimateCarriero.LimparTodos();
         CancelarUltimateAtivo();
+        CancelarInteracaoObjeto();
+        // Uma recarga de scripts durante o Play Mode pode destruir o visual
+        // temporário do arremesso e deixar o SpriteRenderer principal oculto.
+        if (spriteRenderer != null) spriteRenderer.enabled = true;
+        LimparQueimacao();
+        LimparEfeitosCarriero();
+        AIControllerLuta ia = GetComponent<AIControllerLuta>();
+        if (ia != null) ia.ResetarParaNovaPartida();
         vidaAtual = dadosPersonagem.vidaMax;
-        // Energia começa ZERADA no início da luta — combinado com o time pra ninguém
-        // conseguir usar Especial/Ultimate de cara, sem precisar lutar pra carregar energia.
+        // Energia começa zerada: o ataque básico espera a primeira recarga curta;
+        // Especial e Ultimate continuam exigindo mais energia.
         energiaAtual = 0f;
         morreu = false;
         espadaEmChamasAtiva = false;
         velocidadeRecuoX = 0f;
         travandoUltimateAteRaioSumir = false;
-        emHabilidadeUnica = false;
         estadoAtual = EstadoAnim.Idle;
         estadoAnterior = EstadoAnim.Idle;
         frameAtual = 0;
         cronometroFrame = 0f;
         animacaoUmaVezAtiva = false;
-        if (rotinaQueimacao != null) { StopCoroutine(rotinaQueimacao); rotinaQueimacao = null; }
-
         // Aplica o primeiro frame do Idle imediatamente
         AplicarPrimeiroFrame(dadosPersonagem.framesIdle, dadosPersonagem.spriteCorpo);
     }
@@ -345,12 +527,21 @@ public class LutadorController2D : MonoBehaviour
 
     public void ResetarParaNovoRound()
     {
+        CancelarHabilidadeUnica();
         if (dadosPersonagem == null) return;
 
+        ProjetilTintaEspecial.LimparTodos();
+        PaletaUltimateRenata.LimparTodos();
+        FrascoUltimateCarriero.LimparTodos();
         CancelarUltimateAtivo();
+        CancelarInteracaoObjeto();
+        if (spriteRenderer != null) spriteRenderer.enabled = true;
+        LimparQueimacao();
+        LimparEfeitosCarriero();
+        AIControllerLuta ia = GetComponent<AIControllerLuta>();
+        if (ia != null) ia.ResetarParaNovoRound();
         vidaAtual = dadosPersonagem.vidaMax;
-        // Mesma regra do início da luta: cada round novo também começa com energia
-        // ZERADA, pra ninguém entrar no round já podendo soltar Especial/Ultimate.
+        // Mesma regra do início da luta: cada round novo também começa sem energia.
         energiaAtual = 0f;
         movimento = 0f;
         defendendo = false;
@@ -362,11 +553,8 @@ public class LutadorController2D : MonoBehaviour
         espadaEmChamasAtiva = false;
         velocidadeRecuoX = 0f;
         travandoUltimateAteRaioSumir = false;
-        if (rotinaQueimacao != null) { StopCoroutine(rotinaQueimacao); rotinaQueimacao = null; }
-
         movimentoIA = 0f;
         defesaIA = false;
-        puloIASolicitado = false;
         ataqueIASolicitado = false;
         especialIASolicitado = false;
         ultimateIASolicitado = false;
@@ -388,7 +576,13 @@ public class LutadorController2D : MonoBehaviour
 
     public void TravarLutador()
     {
+        PaletaUltimateRenata.LimparTodos();
+        ProjetilTintaEspecial.LimparTodos();
+        FrascoUltimateCarriero.LimparTodos();
         CancelarUltimateAtivo();
+        CancelarInteracaoObjeto();
+        CancelarHabilidadeUnica();
+        LimparEfeitosCarriero();
         movimento = 0f;
         defendendo = false;
         if (rb != null) rb.linearVelocity = Vector2.zero;
@@ -416,27 +610,26 @@ public class LutadorController2D : MonoBehaviour
         {
             teclaEsquerda = StringParaKeyCodeSeguro("P1_Esquerda", KeyCode.A);
             teclaDireita = StringParaKeyCodeSeguro("P1_Direita", KeyCode.D);
-            teclaPular = StringParaKeyCodeSeguro("P1_Pular", KeyCode.W);
             teclaAtaque = StringParaKeyCodeSeguro("P1_Ataque", KeyCode.F);
             teclaEspecial = StringParaKeyCodeSeguro("P1_Especial", KeyCode.G);
             teclaUltimate = StringParaKeyCodeSeguro("P1_Ultimate", KeyCode.H);
             teclaDefender = StringParaKeyCodeSeguro("P1_Defender", KeyCode.S);
+            teclaInteracao = CarregarTeclaInteracao("P1_Interacao", KeyCode.Q);
         }
         else
         {
             teclaEsquerda = StringParaKeyCodeSeguro("P2_Esquerda", KeyCode.LeftArrow);
             teclaDireita = StringParaKeyCodeSeguro("P2_Direita", KeyCode.RightArrow);
-            teclaPular = StringParaKeyCodeSeguro("P2_Pular", KeyCode.UpArrow);
             teclaAtaque = StringParaKeyCodeSeguro("P2_Ataque", KeyCode.K);
             teclaEspecial = StringParaKeyCodeSeguro("P2_Especial", KeyCode.L);
             teclaUltimate = StringParaKeyCodeSeguro("P2_Ultimate", KeyCode.M);
             teclaDefender = StringParaKeyCodeSeguro("P2_Defender", KeyCode.DownArrow);
+            teclaInteracao = CarregarTeclaInteracao("P2_Interacao", KeyCode.O);
         }
     }
 
     void ConfigurarControlePadraoSeNecessario()
     {
-        if (botaoPularControle == KeyCode.None) botaoPularControle = numeroJogador == 1 ? KeyCode.Joystick1Button0 : KeyCode.Joystick2Button0;
         if (botaoDefenderControle == KeyCode.None) botaoDefenderControle = numeroJogador == 1 ? KeyCode.Joystick1Button1 : KeyCode.Joystick2Button1;
         if (botaoAtaqueControle == KeyCode.None) botaoAtaqueControle = numeroJogador == 1 ? KeyCode.Joystick1Button2 : KeyCode.Joystick2Button2;
         if (botaoEspecialControle == KeyCode.None) botaoEspecialControle = numeroJogador == 1 ? KeyCode.Joystick1Button3 : KeyCode.Joystick2Button3;
@@ -449,6 +642,23 @@ public class LutadorController2D : MonoBehaviour
         if (string.IsNullOrWhiteSpace(valor)) return padrao;
         try { return (KeyCode)System.Enum.Parse(typeof(KeyCode), valor); }
         catch { Debug.LogWarning("Tecla inválida em " + chave + ": " + valor); return padrao; }
+    }
+
+    KeyCode CarregarTeclaInteracao(string chave, KeyCode padrao)
+    {
+        KeyCode tecla = StringParaKeyCodeSeguro(chave, padrao);
+
+        // A interação usava E/CTRL em versões anteriores. Migra esses valores
+        // para letras únicas, sem obrigar o jogador a combinar teclas.
+        if (tecla == KeyCode.E || tecla == KeyCode.LeftControl ||
+            tecla == KeyCode.RightControl || tecla == KeyCode.None)
+        {
+            PlayerPrefs.SetString(chave, padrao.ToString());
+            PlayerPrefs.Save();
+            return padrao;
+        }
+
+        return tecla;
     }
 
     // ── Inputs ────────────────────────────────────────────────────────────
@@ -490,10 +700,6 @@ public class LutadorController2D : MonoBehaviour
 
             movimento = Mathf.Abs(movControle) > 0.01f ? movControle : movTeclado;
         }
-
-        bool pressionouPulo = Input.GetKeyDown(teclaPular) ||
-                              (botaoPularControle != KeyCode.None && Input.GetKeyDown(botaoPularControle));
-        if (pressionouPulo && estaNoChao) Pular();
 
         bool defTeclado = Input.GetKey(teclaDefender);
         bool defControle = botaoDefenderControle != KeyCode.None && Input.GetKey(botaoDefenderControle);
@@ -540,12 +746,10 @@ public class LutadorController2D : MonoBehaviour
         movimento = bloqueadoIA ? 0f : Mathf.Clamp(movimentoIA, -1f, 1f);
         defendendo = defesaIA;
 
-        if (puloIASolicitado && estaNoChao) Pular();
         if (ataqueIASolicitado) AtaqueNormal();
         if (especialIASolicitado) AtaqueEspecial();
         if (ultimateIASolicitado) AtaqueUltimate();
 
-        puloIASolicitado = false;
         ataqueIASolicitado = false;
         especialIASolicitado = false;
         ultimateIASolicitado = false;
@@ -576,32 +780,17 @@ public class LutadorController2D : MonoBehaviour
     void RecarregarEnergiaParado()
     {
         if (dadosPersonagem == null) return;
-        // A espada em chamas já possui um dreno próprio. Não permita que a
-        // regeneração fique ativa ao mesmo tempo, pois isso fazia o especial
-        // do Diego aumentar a energia em vez de consumi-la.
-        bool paradoNoChao = Mathf.Abs(movimento) < 0.01f && estaNoChao &&
-                            !defendendo && !espadaEmChamasAtiva;
-        if (paradoNoChao)
-        {
-            energiaAtual += dadosPersonagem.velocidadeRecargaEnergia * Time.deltaTime;
-            energiaAtual = Mathf.Clamp(energiaAtual, 0f, dadosPersonagem.energiaMax);
-        }
-    }
+        // Parado recarrega na velocidade total. Andando continua recarregando,
+        // mas pela metade, para não obrigar o jogador a ficar imóvel.
+        // A espada em chamas continua sendo exceção porque já possui dreno.
+        if (espadaEmChamasAtiva || defendendo || !estaNoChao)
+            return;
 
-    void Pular()
-    {
-        if (rb == null || dadosPersonagem == null) return;
-        // A flag de chão pode continuar verdadeira até o próximo passo de física.
-        // Atualizá-la aqui evita que o primeiro frame do salto seja tratado como
-        // Idle e também impede uma nova solicitação de pulo nesse intervalo.
-        estaNoChao = false;
-        rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
-        rb.AddForce(Vector2.up * dadosPersonagem.forcaPulo, ForceMode2D.Impulse);
-        TocarSom(
-            dadosPersonagem.somPulo,
-            dadosPersonagem.volumePulo
-        );
-        IniciarAnimacaoUmaVez(EstadoAnim.Jump);
+        float multiplicador = Mathf.Abs(movimento) > 0.01f ? 0.5f : 1f;
+
+        if (Time.time < recargaAte) multiplicador *= 1.3f;
+        energiaAtual += dadosPersonagem.velocidadeRecargaEnergia * multiplicador * Time.deltaTime;
+        energiaAtual = Mathf.Clamp(energiaAtual, 0f, dadosPersonagem.energiaMax);
     }
 
     void AtaqueNormal()
@@ -614,9 +803,13 @@ public class LutadorController2D : MonoBehaviour
         // assim que o ataque acabasse. Tem que soltar o bloqueio antes de atacar.
         if (defendendo) return;
         if (EmAcaoOfensiva()) return;
-        if (!TemEnergiaSuficiente(dadosPersonagem.custoAtaque)) return;
-
-        GastarEnergia(dadosPersonagem.custoAtaque);
+        float custo = Mathf.Max(0f, dadosPersonagem.custoAtaque);
+        if (energiaAtual < custo)
+        {
+            MostrarIndicadorEnergiaInsuficiente(custo);
+            return;
+        }
+        energiaAtual = Mathf.Clamp(energiaAtual - custo, 0f, dadosPersonagem.energiaMax);
         faseAtaqueAtual = FaseAtaque.Windup;
         danoJaAplicado = false;
         TocarSom(
@@ -639,10 +832,11 @@ public class LutadorController2D : MonoBehaviour
 
             case FaseAtaque.Hit:
                 float distHit = Vector2.Distance(transform.position, oponente.transform.position);
-                if (distHit <= dadosPersonagem.alcanceAtaque)
+                if (EstaDentroDoAlcance(dadosPersonagem.alcanceAtaque))
                 {
-                    oponente.ReceberDano(dadosPersonagem.danoAtaque);
+                    oponente.ReceberDano(dadosPersonagem.danoAtaque, this);
                     AplicarQueimacaoSeEspadaEmChamas();
+                    AplicarEfeitoPreparadoCarriero();
                     TocarSom(
                         dadosPersonagem.somAtaqueImpacto,
                         dadosPersonagem.volumeAtaqueImpacto
@@ -652,11 +846,14 @@ public class LutadorController2D : MonoBehaviour
                 break;
 
             case FaseAtaque.FollowThrough:
-                float distFollow = Vector2.Distance(transform.position, oponente.transform.position);
-                if (distFollow <= dadosPersonagem.alcanceAtaque)
+                float alcanceFollowThrough = dadosPersonagem.alcanceAtaqueFollowThrough > 0f
+                    ? dadosPersonagem.alcanceAtaqueFollowThrough
+                    : dadosPersonagem.alcanceAtaque;
+                if (EstaDentroDoAlcance(alcanceFollowThrough))
                 {
-                    oponente.ReceberDano(Mathf.RoundToInt(dadosPersonagem.danoAtaque * 0.5f));
+                    oponente.ReceberDano(Mathf.RoundToInt(dadosPersonagem.danoAtaque * 0.5f), this);
                     AplicarQueimacaoSeEspadaEmChamas();
+                    AplicarEfeitoPreparadoCarriero();
                     TocarSom(
                         dadosPersonagem.somAtaqueImpacto,
                         dadosPersonagem.volumeAtaqueImpacto
@@ -665,6 +862,58 @@ public class LutadorController2D : MonoBehaviour
                 danoJaAplicado = true;
                 break;
         }
+    }
+
+    bool EstaDentroDoAlcance(float alcance)
+    {
+        if (oponente == null || oponente == this)
+            return false;
+
+        float distanciaHorizontal = Mathf.Abs(transform.position.x - oponente.transform.position.x);
+        float distanciaVertical = Mathf.Abs(transform.position.y - oponente.transform.position.y);
+        return distanciaHorizontal <= alcance && distanciaVertical <= 2.5f;
+    }
+
+    public void MostrarFeedbackCombate(string texto, Color cor)
+    {
+        if (!mostrarFeedbackCombate || string.IsNullOrEmpty(texto))
+            return;
+
+        GameObject objeto = new GameObject("FeedbackCombate");
+        objeto.transform.position = transform.position + Vector3.up * 1.5f;
+
+        TextMeshPro textoTMP = objeto.AddComponent<TextMeshPro>();
+        textoTMP.text = texto;
+        textoTMP.fontSize = 2.2f;
+        textoTMP.alignment = TextAlignmentOptions.Center;
+        textoTMP.color = cor;
+        textoTMP.fontStyle = FontStyles.Bold;
+        textoTMP.sortingLayerID = spriteRenderer != null ? spriteRenderer.sortingLayerID : 0;
+        textoTMP.sortingOrder = (spriteRenderer != null ? spriteRenderer.sortingOrder : 0) + 50;
+
+        // A rotina pode parar quando o lutador é desativado ao fim do round.
+        Destroy(objeto, 0.7f);
+        StartCoroutine(AnimarFeedbackCombate(objeto, textoTMP));
+    }
+
+    IEnumerator AnimarFeedbackCombate(GameObject objeto, TextMeshPro textoTMP)
+    {
+        const float duracao = 0.55f;
+        float tempo = 0f;
+        Vector3 origem = objeto.transform.position;
+        Color cor = textoTMP.color;
+
+        while (tempo < duracao && objeto != null)
+        {
+            tempo += Time.deltaTime;
+            float progresso = Mathf.Clamp01(tempo / duracao);
+            objeto.transform.position = origem + Vector3.up * (0.65f * progresso);
+            textoTMP.color = new Color(cor.r, cor.g, cor.b, 1f - progresso);
+            yield return null;
+        }
+
+        if (objeto != null)
+            Destroy(objeto);
     }
 
     // Espada em chamas ativa (ver AlternarEspadaEmChamas) faz o ataque básico
@@ -679,15 +928,18 @@ public class LutadorController2D : MonoBehaviour
             ? dadosPersonagem.duracaoQueimacaoDefendendo
             : dadosPersonagem.duracaoQueimacao;
 
-        // TODO-DEBUG: remover depois de confirmar a duração certa em jogo.
-        Debug.Log($"[Queimadura] oponente defendendo? {oponenteDefendendo} -> duração aplicada: {duracao}s");
-
         oponente.AplicarQueimadura(dadosPersonagem.danoQueimacaoPorSegundo, duracao);
     }
 
     void AtaqueEspecial()
     {
         if (oponente == null || dadosPersonagem == null || morreu) return;
+
+        if (dadosPersonagem.usaEspecialCarriero)
+        {
+            AtivarEspecialCarriero();
+            return;
+        }
 
         // Especial alternável (ex: espada em chamas do Diego): não é "toca uma vez e
         // acaba" como os outros — é liga/desliga. Sai ANTES do gate EmAcaoOfensiva()
@@ -704,30 +956,91 @@ public class LutadorController2D : MonoBehaviour
         // (troca a pose de Defend por Special) enquanto segura o bloqueio.
         if (defendendo) return;
         if (EmAcaoOfensiva()) return;
-        if (!PodeUsarEspecial()) return;
+        if (!PodeUsarEspecial())
+        {
+            MostrarIndicadorEnergiaInsuficiente(ObterCustoEspecial());
+            return;
+        }
+        if (dadosPersonagem.spriteRachadura != null && emHabilidadeUnica) return;
+        // O custo é da execução do golpe, mesmo quando o adversário está fora
+        // do alcance e a animação termina sem acertar.
+        GastarEnergiaEspecial();
 
         // Personagem com spriteRachadura configurado usa o golpe único (salto alto +
         // rachaduras no chão) em vez do especial padrão de dano à distância.
         if (dadosPersonagem.spriteRachadura != null)
         {
-            if (emHabilidadeUnica) return; // já está no meio do golpe, ignora reaperto
-            GastarEnergiaEspecial();
             StartCoroutine(EspecialSaltoRachadura());
+            return;
+        }
+
+        if (dadosPersonagem.usaProjetilTintaEspecial)
+        {
+            IniciarAnimacaoUmaVez(EstadoAnim.Special);
             return;
         }
 
         float distancia = Vector2.Distance(transform.position, oponente.transform.position);
         if (distancia <= dadosPersonagem.alcanceEspecial)
-        {
-            GastarEnergiaEspecial();
-            oponente.ReceberDano(dadosPersonagem.danoEspecial);
-        }
+            oponente.ReceberDano(dadosPersonagem.danoEspecial, this);
 
         TocarSom(
             dadosPersonagem.somEspecial,
             dadosPersonagem.volumeEspecial
         );
         IniciarAnimacaoUmaVez(EstadoAnim.Special);
+    }
+
+    void AtivarEspecialCarriero()
+    {
+        if (defendendo || EmAcaoOfensiva()) return;
+        if (efeitoPreparadoCarriero == EfeitoCarriero.Nenhum)
+        {
+            if (!PodeUsarEspecial())
+            {
+                MostrarIndicadorEnergiaInsuficiente(ObterCustoEspecial());
+                return;
+            }
+            GastarEnergiaEspecial();
+            efeitoPreparadoCarriero = (EfeitoCarriero)Random.Range(1, 4);
+            bebendoEspecialCarriero = false;
+        }
+        else
+        {
+            // O segundo toque consome o efeito sem cobrar energia novamente.
+            EfeitoCarriero consumido = efeitoPreparadoCarriero;
+            efeitoPreparadoCarriero = EfeitoCarriero.Nenhum;
+            float ate = Time.time + 8f;
+            if (consumido == EfeitoCarriero.Fogo) recargaAte = ate;
+            else if (consumido == EfeitoCarriero.Lentidao) velocidadeAte = ate;
+            else if (consumido == EfeitoCarriero.Fraqueza) forcaAte = ate;
+            bebendoEspecialCarriero = true;
+        }
+        TocarSom(dadosPersonagem.somEspecial, dadosPersonagem.volumeEspecial);
+        IniciarAnimacaoUmaVez(EstadoAnim.Special);
+    }
+
+    void AplicarEfeitoPreparadoCarriero()
+    {
+        if (efeitoPreparadoCarriero == EfeitoCarriero.Nenhum || oponente == null)
+            return;
+        EfeitoCarriero consumido = efeitoPreparadoCarriero;
+        efeitoPreparadoCarriero = EfeitoCarriero.Nenhum;
+        if (oponente.EstaMorto()) return;
+        oponente.AplicarEfeitoFrascoCarriero(consumido, 8f,
+            Mathf.Max(1, dadosPersonagem.danoQueimacaoPorSegundo));
+    }
+
+    public void AplicarEfeitoFrascoCarriero(EfeitoCarriero efeito, float duracao, int danoFogoPorSegundo)
+    {
+        if (morreu || efeito == EfeitoCarriero.Nenhum) return;
+        float ate = Time.time + Mathf.Max(0f, duracao);
+        if (efeito == EfeitoCarriero.Fogo)
+            AplicarQueimadura(Mathf.Max(1, danoFogoPorSegundo), duracao);
+        else if (efeito == EfeitoCarriero.Lentidao)
+            lentidaoAte = Mathf.Max(lentidaoAte, ate);
+        else if (efeito == EfeitoCarriero.Fraqueza)
+            fraquezaAte = Mathf.Max(fraquezaAte, ate);
     }
 
     // ── Especial alternável — Espada em Chamas (ex: Diego) ──────────────────
@@ -740,7 +1053,11 @@ public class LutadorController2D : MonoBehaviour
         }
 
         float custoAtivacao = dadosPersonagem.custoAtivarEspecialAlternavel / 100f * dadosPersonagem.energiaMax;
-        if (energiaAtual < custoAtivacao) return; // sem energia nem pra ativar
+        if (energiaAtual < custoAtivacao)
+        {
+            MostrarIndicadorEnergiaInsuficiente(custoAtivacao);
+            return;
+        }
 
         energiaAtual -= custoAtivacao;
         energiaAtual = Mathf.Clamp(energiaAtual, 0f, dadosPersonagem.energiaMax);
@@ -785,28 +1102,59 @@ public class LutadorController2D : MonoBehaviour
     // estiver queimando — assim golpes seguidos não somam dano por segundo.
     public void AplicarQueimadura(int danoPorSegundo, float duracao)
     {
-        if (morreu) return;
-        if (rotinaQueimacao != null) StopCoroutine(rotinaQueimacao);
+        if (morreu || danoPorSegundo <= 0 || duracao <= 0f) return;
+        // Golpes seguintes renovam a duração, mas preservam o relógio do dano.
+        // Reiniciar a coroutine a cada ataque impedia o primeiro tick de 1 s.
+        tempoRestanteQueimacao = duracao;
+        danoAtivoQueimacao = danoPorSegundo;
         if (spriteRenderer != null) spriteRenderer.color = CorQueimando;
-        rotinaQueimacao = StartCoroutine(RotinaQueimacao(danoPorSegundo, duracao));
+        if (rotinaQueimacao == null)
+        {
+            if (dadosPersonagem != null)
+                TocarSom(dadosPersonagem.somAoPegarFogo, dadosPersonagem.volumeHit * 2.5f);
+            rotinaQueimacao = StartCoroutine(RotinaQueimacao());
+        }
+    }
+
+    // Cancela completamente o efeito antes de trocar de round, personagem ou
+    // reiniciar a queimadura. As partículas são independentes do lutador e
+    // podem ficar congeladas quando o round pausa, então também precisam sumir.
+    void LimparQueimacao()
+    {
+        if (rotinaQueimacao != null)
+        {
+            StopCoroutine(rotinaQueimacao);
+            rotinaQueimacao = null;
+        }
+        tempoRestanteQueimacao = 0f;
+        acumuladorDanoQueimacao = 0f;
+        danoAtivoQueimacao = 0;
+
+        if (spriteRenderer != null)
+            spriteRenderer.color = Color.white;
+
+        for (int i = 0; i < particulasFogoAtivas.Count; i++)
+        {
+            if (particulasFogoAtivas[i] != null)
+                Destroy(particulasFogoAtivas[i]);
+        }
+        particulasFogoAtivas.Clear();
     }
 
     // Enquanto durar: tingido de laranja + partículas de fogo saindo dele (pra
     // deixar claro que ele está realmente pegando fogo, não só perdendo vida
     // sem motivo visível), e ainda aplica o dano por segundo de sempre. Cor e
     // partículas somem juntas quando a queimação acaba.
-    IEnumerator RotinaQueimacao(int danoPorSegundo, float duracao)
+    IEnumerator RotinaQueimacao()
     {
         const float intervaloParticula = 0.12f;
-        float tempoRestante = duracao;
-        float acumuladorTick = 0f;
         float acumuladorParticula = 0f;
 
-        while (tempoRestante > 0f && !morreu)
+        while (tempoRestanteQueimacao > 0f && !morreu)
         {
             float dt = Time.deltaTime;
-            tempoRestante -= dt;
-            acumuladorTick += dt;
+            tempoRestanteQueimacao -= dt;
+            acumuladorDanoQueimacao += dt;
             acumuladorParticula += dt;
 
             if (acumuladorParticula >= intervaloParticula)
@@ -815,17 +1163,17 @@ public class LutadorController2D : MonoBehaviour
                 CriarParticulaFogo();
             }
 
-            if (acumuladorTick >= 1f)
+            while (acumuladorDanoQueimacao >= 1f && !morreu)
             {
-                acumuladorTick -= 1f;
-                AplicarDanoQueimacaoTick(danoPorSegundo);
+                acumuladorDanoQueimacao -= 1f;
+                AplicarDanoQueimacaoTick(danoAtivoQueimacao);
             }
 
             yield return null;
         }
 
-        if (spriteRenderer != null) spriteRenderer.color = Color.white;
         rotinaQueimacao = null;
+        LimparQueimacao();
     }
 
     // Partícula de fogo saindo do personagem queimando — mesma técnica da
@@ -852,6 +1200,7 @@ public class LutadorController2D : MonoBehaviour
         sr.sortingLayerName = layerPersonagem;
         sr.sortingOrder = ordemPersonagem + 10;
         p.transform.localScale = Vector3.one * Random.Range(0.15f, 0.3f) * EscalaVisualDoLutador();
+        particulasFogoAtivas.Add(p);
 
         Vector2 velocidadeInicial = new Vector2(Random.Range(-0.5f, 0.5f), Random.Range(1.5f, 3f));
         StartCoroutine(AnimarParticulaFogo(p, sr, velocidadeInicial));
@@ -875,6 +1224,7 @@ public class LutadorController2D : MonoBehaviour
         }
 
         if (obj != null) Destroy(obj);
+        particulasFogoAtivas.Remove(obj);
     }
 
     // Dano de queimação é aplicado direto na vida, sem passar pela redução de
@@ -885,8 +1235,11 @@ public class LutadorController2D : MonoBehaviour
     {
         if (morreu) return;
 
-        vidaAtual -= dano;
-        if (vidaAtual < 0) vidaAtual = 0;
+        int vidaAntes = vidaAtual;
+        vidaAtual = Mathf.Max(0, vidaAtual - Mathf.Max(0, dano));
+        int danoAplicado = vidaAntes - vidaAtual;
+        if (danoAplicado > 0)
+            MostrarFeedbackCombate("-" + danoAplicado, new Color(1f, 0.55f, 0.18f, 1f));
 
         if (vidaAtual <= 0)
             Morrer();
@@ -902,16 +1255,26 @@ public class LutadorController2D : MonoBehaviour
         energiaAtual = Mathf.Clamp(energiaAtual - quantidade, 0f, dadosPersonagem.energiaMax);
     }
 
-    // ── Golpe único: salto normal + rachaduras no chão (ex: Jamanta) ────────
+    // ── Golpe único: frames de Jump + rachaduras no chão (ex: Jamanta) ─────
     // 1) Windup (2 frames do Special) parado no chão
-    // 2) Salto — MESMA força/altura do pulo normal (não mexe nisso)
-    // 3) No ápice, acelera a queda ("cai muito rápido")
-    // 4) Ao tocar o chão: Special de volta (frame 2 -> 1), landing
-    // 5) 0.5s depois do fim da animação: 1ª rachadura aparece E o movimento libera
+    // 2) Salta de verdade com os frames de Jump
+    // 3) Cria as rachaduras quando pousar
+    // 4) Volta aos frames finais do Special
+    // 5) 0.5s depois do fim da animação: o movimento é liberado
     // 6) Rachaduras seguintes a cada 0.5s (até completar quantidadeRachaduras),
     //    cada uma crescendo a partir do pé dele, com partículas e hitbox de dano
+    // O token é invalidado na troca de round para que nenhuma coroutine antiga
+    // solte a trava, crie rachaduras ou aplique dano na rodada seguinte.
+    void CancelarHabilidadeUnica()
+    {
+        geracaoHabilidadeUnica++;
+        emHabilidadeUnica = false;
+        DestruirRachadurasAtivas();
+    }
+
     IEnumerator EspecialSaltoRachadura()
     {
+        int geracao = geracaoHabilidadeUnica;
         emHabilidadeUnica = true;
 
         TocarSom(dadosPersonagem.somEspecial, dadosPersonagem.volumeEspecial);
@@ -925,6 +1288,11 @@ public class LutadorController2D : MonoBehaviour
         frameAtual = 0;
         AplicarFrameAtual();
         yield return new WaitForSeconds(tempoPorFrameSpecial);
+        if (morreu || !enabled || geracao != geracaoHabilidadeUnica)
+        {
+            if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+            yield break;
+        }
 
         if (framesSpecial != null && framesSpecial.Length > 1)
         {
@@ -932,43 +1300,58 @@ public class LutadorController2D : MonoBehaviour
             AplicarFrameAtual();
         }
         yield return new WaitForSeconds(tempoPorFrameSpecial);
-
-        // ── 2) Salto — mais alto que o pulo normal, usando o multiplicador ──
-        estaNoChao = false;
-        if (rb != null)
+        if (morreu || !enabled || geracao != geracaoHabilidadeUnica)
         {
-            float forcaSaltoEspecial = dadosPersonagem.forcaPulo * Mathf.Max(1f, dadosPersonagem.multiplicadorAlturaSaltoRachadura);
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
-            rb.AddForce(Vector2.up * forcaSaltoEspecial, ForceMode2D.Impulse);
+            if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+            yield break;
         }
 
-        estadoAtual = EstadoAnim.Jump;
-        AtualizarFrameJump();
-
-        // Espera 2 passos físicos antes de checar o ápice — dá tempo do personagem
-        // descolar de verdade do chão antes de confiar em qualquer flag de colisão
-        yield return new WaitForFixedUpdate();
-        yield return new WaitForFixedUpdate();
-
-        // Espera alcançar o ápice do salto (velocidade Y deixa de ser positiva) —
-        // só pela física, sem depender de estaNoChao aqui (é exatamente isso que
-        // cortava o pulo curto antes)
-        yield return new WaitUntil(() => rb == null || rb.linearVelocity.y <= 0f);
-
-        // ── 3) Queda rápida ──
-        const float velocidadeQuedaRapida = -22f;
-        while (rb != null && !estaNoChao)
+        // ── 2) Salto físico. O eixo Y não é sobrescrito em FixedUpdate. ──
+        if (rb == null)
         {
-            Vector2 v = rb.linearVelocity;
-            if (v.y > velocidadeQuedaRapida)
-                v.y = velocidadeQuedaRapida;
-            rb.linearVelocity = v;
-            AtualizarFrameJump();
+            if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+            yield break;
+        }
+        Sprite[] framesJumpEspecial = ObterFramesDoEstado(EstadoAnim.Jump);
+        float fpsJumpEspecial = dadosPersonagem.fpsJump > 0f ? dadosPersonagem.fpsJump : 8f;
+        float tempoPorFrameJump = 1f / fpsJumpEspecial;
+        int quantidadeFramesJump = framesJumpEspecial != null
+            ? Mathf.Min(framesJumpEspecial.Length, 2)
+            : 0;
+        float alturaInicial = rb.position.y;
+        float tempoNoAr = 0f;
+        bool saiuDoChao = false;
+        estaNoChao = false;
+        rb.linearVelocity = new Vector2(0f,
+            dadosPersonagem.forcaPulo * Mathf.Max(1f, dadosPersonagem.multiplicadorAlturaSaltoRachadura));
+        TocarSom(dadosPersonagem.somPulo, dadosPersonagem.volumePulo);
+
+        while (tempoNoAr < 3f)
+        {
+            if (morreu || !enabled || geracao != geracaoHabilidadeUnica)
+            {
+                if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+                yield break;
+            }
+            if (quantidadeFramesJump > 0)
+                AplicarSpriteTemporario(framesJumpEspecial,
+                    Mathf.FloorToInt(tempoNoAr / tempoPorFrameJump) % quantidadeFramesJump);
+            saiuDoChao |= rb.position.y > alturaInicial + 0.15f ||
+                (!estaNoChao && tempoNoAr > 0.1f);
+            if (saiuDoChao && estaNoChao && rb.linearVelocity.y <= 0f)
+                break;
+            tempoNoAr += Time.deltaTime;
             yield return null;
         }
 
+        // Sem pouso, não cria uma rachadura suspensa no ar.
+        if (!estaNoChao || morreu || !enabled || geracao != geracaoHabilidadeUnica)
+        {
+            if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+            yield break;
+        }
+
         Vector3 posicaoImpacto = transform.position;
-        if (rb != null) rb.linearVelocity = Vector2.zero;
 
         // ── 4) Rachadura inicial + animação de pouso, em SIMULTÂNEO ──
         // A 1ª rachadura dispara no exato instante em que ele toca o chão, sem
@@ -978,7 +1361,12 @@ public class LutadorController2D : MonoBehaviour
         // Direção pra onde a rachadura cresce = pra onde ele está virado no pouso
         // (transform.localScale.x > 0 = olhando pra direita, < 0 = olhando pra esquerda)
         float direcaoCrescimento = transform.localScale.x < 0f ? -1f : 1f;
-        StartCoroutine(SequenciaRachaduras(posicaoImpacto, direcaoCrescimento));
+        StartCoroutine(SequenciaRachaduras(posicaoImpacto, direcaoCrescimento, geracao));
+        if (morreu || !enabled || geracao != geracaoHabilidadeUnica)
+        {
+            if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+            yield break;
+        }
 
         // ── 5) Landing: Special frame 2 -> 1 ──
         if (framesSpecial != null && framesSpecial.Length > 1)
@@ -987,10 +1375,20 @@ public class LutadorController2D : MonoBehaviour
             frameAtual = 1;
             AplicarFrameAtual();
             yield return new WaitForSeconds(tempoPorFrameSpecial);
+            if (morreu || !enabled || geracao != geracaoHabilidadeUnica)
+            {
+                if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+                yield break;
+            }
 
             frameAtual = 0;
             AplicarFrameAtual();
             yield return new WaitForSeconds(tempoPorFrameSpecial);
+            if (morreu || !enabled || geracao != geracaoHabilidadeUnica)
+            {
+                if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
+                yield break;
+            }
         }
 
         // Volta pro idle antes de liberar (evita 1 frame com pose errada)
@@ -1003,17 +1401,20 @@ public class LutadorController2D : MonoBehaviour
         // rachaduras seguintes já estão rodando em paralelo desde o passo 4 ──
         yield return new WaitForSeconds(0.5f);
 
-        emHabilidadeUnica = false; // libera input — a partir daqui volta ao normal
+        if (geracao == geracaoHabilidadeUnica) emHabilidadeUnica = false;
     }
 
-    IEnumerator SequenciaRachaduras(Vector3 posicaoBase, float direcao)
+    IEnumerator SequenciaRachaduras(Vector3 posicaoBase, float direcao, int geracao)
     {
         int quantidade = 3; // a imagem é cortada em 3 pedaços fixos
         float intervalo = Mathf.Max(0.05f, dadosPersonagem.intervaloRachaduras);
 
+        TocarSom(dadosPersonagem.somImpactoRachadura, dadosPersonagem.volumeEspecial);
+
         for (int i = 0; i < quantidade; i++)
         {
-            StartCoroutine(RachaduraComHitbox(posicaoBase, i, direcao, dadosPersonagem.raioRachadura));
+            if (geracao != geracaoHabilidadeUnica || morreu || !enabled) yield break;
+            StartCoroutine(RachaduraComHitbox(posicaoBase, i, direcao, dadosPersonagem.raioRachadura, geracao));
 
             if (i < quantidade - 1)
                 yield return new WaitForSeconds(intervalo);
@@ -1023,7 +1424,7 @@ public class LutadorController2D : MonoBehaviour
         // por pedaço) e some com TODOS de uma vez, rápido — evita ficar arrastando
         // rachadura na tela depois do golpe já ter acabado.
         yield return new WaitForSeconds(Mathf.Max(0.05f, dadosPersonagem.duracaoHitboxRachadura));
-        DestruirRachadurasAtivas();
+        if (geracao == geracaoHabilidadeUnica) DestruirRachadurasAtivas();
     }
 
     void DestruirRachadurasAtivas()
@@ -1039,12 +1440,13 @@ public class LutadorController2D : MonoBehaviour
     // Um pedaço da rachadura: sprite cortado da imagem original + partículas + hitbox
     // de dano ativa por dadosPersonagem.duracaoHitboxRachadura (acerta se o oponente
     // entrar na área do pedaço durante essa janela, não só no instante em que aparece)
-    IEnumerator RachaduraComHitbox(Vector3 posicaoBase, int indicePedaco, float direcao, float raio)
+    IEnumerator RachaduraComHitbox(Vector3 posicaoBase, int indicePedaco, float direcao, float raio, int geracao)
     {
+        if (geracao != geracaoHabilidadeUnica || morreu || !enabled) yield break;
         SpriteRenderer pedacoCriado = CriarPedacoRachadura(posicaoBase, indicePedaco, direcao);
         if (pedacoCriado == null) yield break;
 
-        CriarParticulasRachadura(pedacoCriado.bounds.center);
+        CriarParticulasRachadura(pedacoCriado.bounds.center, geracao);
 
         Vector3 centroPedaco = pedacoCriado.bounds.center;
         float duracao = Mathf.Max(0.05f, dadosPersonagem.duracaoHitboxRachadura);
@@ -1053,13 +1455,14 @@ public class LutadorController2D : MonoBehaviour
 
         while (t < duracao)
         {
+            if (geracao != geracaoHabilidadeUnica || morreu || !enabled) yield break;
             if (!acertou && oponente != null && !oponente.EstaMorto())
             {
                 float dist = Vector2.Distance(centroPedaco, oponente.transform.position);
                 if (dist <= raio)
                 {
                     int dano = Mathf.RoundToInt(dadosPersonagem.danoEspecial * dadosPersonagem.multiplicadorDanoRachadura);
-                    oponente.ReceberDano(dano);
+                    oponente.ReceberDano(dano, this);
                     acertou = true;
                 }
             }
@@ -1150,7 +1553,7 @@ public class LutadorController2D : MonoBehaviour
         return spriteParticulaBranca;
     }
 
-    void CriarParticulasRachadura(Vector3 posicao)
+    void CriarParticulasRachadura(Vector3 posicao, int geracao)
     {
         const int quantidade = 8;
         Sprite spriteParticula = ObterSpriteParticulaBranca();
@@ -1178,17 +1581,17 @@ public class LutadorController2D : MonoBehaviour
             p.transform.localScale = Vector3.one * Random.Range(0.4f, 0.7f);
 
             Vector2 velocidadeInicial = new Vector2(Random.Range(-2f, 2f), Random.Range(4.5f, 6.5f));
-            StartCoroutine(AnimarParticula(p, velocidadeInicial));
+            StartCoroutine(AnimarParticula(p, velocidadeInicial, geracao));
         }
     }
 
-    IEnumerator AnimarParticula(GameObject obj, Vector2 velocidade)
+    IEnumerator AnimarParticula(GameObject obj, Vector2 velocidade, int geracao)
     {
         const float tempoVida = 0.6f;
         const float gravidade = 9f;
         float t = 0f;
 
-        while (t < tempoVida && obj != null)
+        while (t < tempoVida && obj != null && geracao == geracaoHabilidadeUnica)
         {
             velocidade.y -= gravidade * Time.deltaTime;
             obj.transform.position += (Vector3)(velocidade * Time.deltaTime);
@@ -1206,7 +1609,28 @@ public class LutadorController2D : MonoBehaviour
         // ultimate enquanto segura o bloqueio.
         if (defendendo) return;
         if (EmAcaoOfensiva()) return;
-        if (!PodeUsarUltimate()) return;
+        if (!PodeUsarUltimate())
+        {
+            MostrarIndicadorEnergiaInsuficiente(ObterCustoUltimate());
+            return;
+        }
+        // Toda execução do ultimate gasta energia, inclusive se o golpe
+        // genérico não alcançar o adversário.
+        GastarEnergiaUltimate();
+
+        if (dadosPersonagem.usaPaletaTintaUltimate)
+        {
+            TocarSom(dadosPersonagem.somUltimate, dadosPersonagem.volumeUltimate);
+            IniciarAnimacaoUmaVez(EstadoAnim.Ultimate);
+            return;
+        }
+
+        if (dadosPersonagem.usaUltimateFrascosCarriero)
+        {
+            TocarSom(dadosPersonagem.somUltimate, dadosPersonagem.volumeUltimate);
+            IniciarAnimacaoUmaVez(EstadoAnim.Ultimate);
+            return;
+        }
 
         // Personagem com spriteRaioUltimate configurado usa o ultimate único (raio
         // com recuo) em vez do dano instantâneo padrão. Diferente do ultimate
@@ -1215,7 +1639,6 @@ public class LutadorController2D : MonoBehaviour
         // sempre dispara independente da distância entre os dois.
         if (dadosPersonagem.spriteRaioUltimate != null)
         {
-            GastarEnergiaUltimate();
             rotinaUltimateAtiva = StartCoroutine(UltimateRaioComRecuo(oponente));
 
             TocarSom(dadosPersonagem.somUltimate, dadosPersonagem.volumeUltimate);
@@ -1231,7 +1654,6 @@ public class LutadorController2D : MonoBehaviour
         // sem dano/lava) sempre que os dois não estivessem bem colados.
         if (dadosPersonagem.spriteLavaUltimate != null)
         {
-            GastarEnergiaUltimate();
             rotinaUltimateAtiva = StartCoroutine(UltimateLavaSobPes(oponente));
 
             TocarSom(dadosPersonagem.somUltimate, dadosPersonagem.volumeUltimate);
@@ -1241,10 +1663,7 @@ public class LutadorController2D : MonoBehaviour
 
         float distancia = Vector2.Distance(transform.position, oponente.transform.position);
         if (distancia <= dadosPersonagem.alcanceUltimate)
-        {
-            GastarEnergiaUltimate();
-            oponente.ReceberDano(dadosPersonagem.danoUltimate);
-        }
+            oponente.ReceberDano(dadosPersonagem.danoUltimate, this);
 
         TocarSom(
             dadosPersonagem.somUltimate,
@@ -1287,7 +1706,9 @@ public class LutadorController2D : MonoBehaviour
             dadosPersonagem.forcaRecuoUltimate,
             dadosPersonagem.duracaoRecuoUltimate));
 
-        yield return StartCoroutine(RotinaCicloDeVidaDoRaio(alvo));
+        rotinaRaioUltimate = StartCoroutine(RotinaCicloDeVidaDoRaio(alvo));
+        yield return rotinaRaioUltimate;
+        rotinaRaioUltimate = null;
 
         travandoUltimateAteRaioSumir = false;
         FinalizarUltimateAtivo();
@@ -1382,7 +1803,7 @@ public class LutadorController2D : MonoBehaviour
             if (pulsoAtual < quantidadePulsos && tempo >= proximoPulso)
             {
                 if (!alvo.EstaMorto())
-                    alvo.ReceberDano(dadosPersonagem.danoUltimate);
+                    alvo.ReceberDano(dadosPersonagem.danoUltimate, this);
 
                 pulsoAtual++;
                 proximoPulso += intervaloPulso;
@@ -1475,7 +1896,7 @@ public class LutadorController2D : MonoBehaviour
             yield break;
         }
 
-        alvo.ReceberDano(dadosPersonagem.danoUltimate);
+        alvo.ReceberDano(dadosPersonagem.danoUltimate, this);
 
         bool alvoDefendendo = alvo.EstaDefendendo();
         float duracaoQueimacao = alvoDefendendo
@@ -1562,6 +1983,12 @@ public class LutadorController2D : MonoBehaviour
 
     void FinalizarUltimateAtivo()
     {
+        // O raio roda em uma coroutine própria. Parar somente a rotina pai não
+        // impede que ela acesse o efeito depois de sua destruição no reset.
+        if (rotinaRaioUltimate != null)
+            StopCoroutine(rotinaRaioUltimate);
+        rotinaRaioUltimate = null;
+
         if (efeitoUltimateAtivo != null)
             Destroy(efeitoUltimateAtivo);
         efeitoUltimateAtivo = null;
@@ -1597,14 +2024,27 @@ public class LutadorController2D : MonoBehaviour
     // ancorar tanto a origem em Jamanta quanto a origem "de chegada" no alvo.
     Vector3 OrigemDoRaioUltimate()
     {
-        float altura = AlturaRealDoLutador() * dadosPersonagem.fracaoAlturaRaioUltimate;
-        return transform.position + new Vector3(0f, altura, 0f);
+        float alturaCorpo = AlturaRealDoLutador();
+        float altura = alturaCorpo * dadosPersonagem.fracaoAlturaRaioUltimate;
+        float direcao = transform.localScale.x >= 0f ? 1f : -1f;
+        Vector2 ajuste = dadosPersonagem.ajusteOrigemRaioUltimate;
+        return transform.position + new Vector3(
+            alturaCorpo * ajuste.x * direcao,
+            altura + alturaCorpo * ajuste.y,
+            0f);
     }
 
-    public void ReceberDano(int dano)
+    public int ReceberDano(int dano, LutadorController2D atacante = null)
     {
-        if (morreu) return;
+        if (morreu) return 0;
 
+        float modificador = 1f;
+        if (atacante != null)
+        {
+            if (Time.time < atacante.fraquezaAte) modificador *= 0.7f;
+            if (Time.time < atacante.forcaAte) modificador *= 1.3f;
+        }
+        dano = Mathf.Max(0, Mathf.RoundToInt(dano * modificador));
         int danoFinal = dano;
 
         if (defendendo && dadosPersonagem != null)
@@ -1633,15 +2073,34 @@ public class LutadorController2D : MonoBehaviour
         energiaAtual = Mathf.Clamp(energiaAtual, 0f,
             dadosPersonagem != null ? dadosPersonagem.energiaMax : 100f);
 
-        vidaAtual -= danoFinal;
-        if (vidaAtual < 0) vidaAtual = 0;
+        int vidaAntes = vidaAtual;
+        vidaAtual = Mathf.Max(0, vidaAtual - danoFinal);
+        int danoAplicado = vidaAntes - vidaAtual;
+        if (danoAplicado > 0 && controladoPorIA)
+        {
+            AIControllerLuta ia = GetComponent<AIControllerLuta>();
+            if (ia != null) ia.NotificarDanoRecebido();
+        }
+        MostrarFeedbackCombate(
+            danoAplicado > 0 ? "-" + danoAplicado : "BLOQUEADO",
+            danoAplicado > 0 ? corFeedbackAcerto : corFeedbackBloqueado);
 
         if (vidaAtual <= 0)
         {
             Morrer();
         }
-        else if (!defendendo && !EstaExecutandoUltimate())
+        else if (defendendo)
         {
+            AudioClip somBloqueio = dadosPersonagem != null
+                ? (dadosPersonagem.somHitBloqueado != null
+                    ? dadosPersonagem.somHitBloqueado
+                    : dadosPersonagem.somHit)
+                : null;
+            TocarSom(somBloqueio, dadosPersonagem != null ? dadosPersonagem.volumeHit : 1f);
+        }
+        else if (!EstaExecutandoUltimate())
+        {
+            CancelarInteracaoObjeto();
             // Só entra no stagger de Hit se NÃO estava defendendo. Antes disparava
             // sempre, mesmo com o bloqueio ativo — como Defend é um estado
             // contínuo (não passa por animacaoUmaVezAtiva), o Hit sempre conseguia
@@ -1649,12 +2108,38 @@ public class LutadorController2D : MonoBehaviour
             // bloqueado. Visualmente parecia a pose de defesa "reiniciando toda
             // hora", e quem segurava o botão via a própria defesa sumir da tela
             // por um instante a cada golpe, mesmo sem nunca soltar o botão.
-            TocarSom(
-                dadosPersonagem.somHit,
-                dadosPersonagem.volumeHit
-            );
+            AudioClip somRecebido = dadosPersonagem != null ? dadosPersonagem.somHit : null;
+            if (atacante != null && atacante.espadaEmChamasAtiva &&
+                atacante.dadosPersonagem != null && atacante.dadosPersonagem.somImpactoFogo != null)
+            {
+                somRecebido = atacante.dadosPersonagem.somImpactoFogo;
+            }
+
+            float volumeHitRecebido = dadosPersonagem != null ? dadosPersonagem.volumeHit : 1f;
+            if (atacante != null && atacante.espadaEmChamasAtiva &&
+                atacante.dadosPersonagem != null && atacante.dadosPersonagem.somImpactoFogo != null)
+            {
+                volumeHitRecebido *= 2f;
+            }
+
+            TocarSom(somRecebido, volumeHitRecebido);
             IniciarAnimacaoUmaVez(EstadoAnim.Hit);
         }
+
+        return danoAplicado;
+    }
+
+    public int ReceberCura(int quantidade)
+    {
+        if (morreu || dadosPersonagem == null || quantidade <= 0)
+            return 0;
+
+        int vidaAntes = vidaAtual;
+        vidaAtual = Mathf.Min(dadosPersonagem.vidaMax, vidaAtual + quantidade);
+        int curaAplicada = vidaAtual - vidaAntes;
+        if (curaAplicada > 0)
+            MostrarFeedbackCombate("+" + curaAplicada, corFeedbackCura);
+        return curaAplicada;
     }
 
     bool EstaExecutandoUltimate()
@@ -1666,6 +2151,8 @@ public class LutadorController2D : MonoBehaviour
     void Morrer()
     {
         morreu = true;
+        LimparEfeitosCarriero();
+        CancelarInteracaoObjeto();
         CancelarUltimateAtivo();
         if (audioSourcePassos != null) audioSourcePassos.Stop();
         if (rb != null) rb.linearVelocity = Vector2.zero;
@@ -1678,21 +2165,11 @@ public class LutadorController2D : MonoBehaviour
     }
 
     // ── Energia ───────────────────────────────────────────────────────────
-    bool TemEnergiaSuficiente(float custo)
-    {
-        if (dadosPersonagem == null) return false;
-        return custo <= 0f || energiaAtual >= custo;
-    }
-
-    void GastarEnergia(float custo)
-    {
-        energiaAtual -= custo;
-        energiaAtual = Mathf.Clamp(energiaAtual, 0f, dadosPersonagem.energiaMax);
-    }
-
     bool PodeUsarEspecial()
     {
         if (dadosPersonagem == null) return false;
+        if (dadosPersonagem.usaEspecialCarriero && efeitoPreparadoCarriero != EfeitoCarriero.Nenhum)
+            return true;
         switch (dadosPersonagem.tipoGastoEspecial)
         {
             case TipoGastoEspecial.BarraCheia:
@@ -1700,6 +2177,24 @@ public class LutadorController2D : MonoBehaviour
             case TipoGastoEspecial.GastoFixo:
             case TipoGastoEspecial.GastoGradual: return energiaAtual >= dadosPersonagem.custoEspecial;
             default: return false;
+        }
+    }
+
+    float ObterCustoEspecial()
+    {
+        if (dadosPersonagem == null)
+            return 0f;
+
+        switch (dadosPersonagem.tipoGastoEspecial)
+        {
+            case TipoGastoEspecial.BarraCheia:
+            case TipoGastoEspecial.ZeraTudo:
+                return dadosPersonagem.energiaMax;
+            case TipoGastoEspecial.GastoFixo:
+            case TipoGastoEspecial.GastoGradual:
+                return dadosPersonagem.custoEspecial;
+            default:
+                return 0f;
         }
     }
 
@@ -1725,6 +2220,16 @@ public class LutadorController2D : MonoBehaviour
             case TipoUsoUltimate.GastoFixo: return energiaAtual >= dadosPersonagem.custoUltimate;
             default: return false;
         }
+    }
+
+    float ObterCustoUltimate()
+    {
+        if (dadosPersonagem == null)
+            return 0f;
+
+        return dadosPersonagem.tipoUsoUltimate == TipoUsoUltimate.BarraCheia
+            ? dadosPersonagem.energiaMax
+            : dadosPersonagem.custoUltimate;
     }
 
     void GastarEnergiaUltimate()
@@ -1755,18 +2260,146 @@ public class LutadorController2D : MonoBehaviour
         return energiaAtual / dadosPersonagem.energiaMax;
     }
 
+    void MostrarIndicadorEnergiaInsuficiente(float custo)
+    {
+        if (gameManager != null)
+            gameManager.MostrarIndicadorEnergiaInsuficiente(this, custo);
+    }
+
     public bool EstaMorto() => morreu;
     public bool EstaDefendendo() => defendendo;
     public bool EstaNoChao() => estaNoChao;
+    public bool EstaInteragindoComObjeto() => emInteracaoObjeto;
+    public KeyCode ObterTeclaInteracao() => teclaInteracao;
+    public bool PodeInteragirComObjeto()
+    {
+        return isActiveAndEnabled && Time.timeScale > 0f && !morreu && !emInteracaoObjeto &&
+               !emHabilidadeUnica && estaNoChao && dadosPersonagem != null &&
+               !EmAcaoOfensiva() && !EstaLevandoHit() && !defendendo;
+    }
+
+    public bool IniciarAnimacaoObjeto(Sprite[] frames, float fps)
+    {
+        return IniciarAnimacaoObjeto(frames, fps, null);
+    }
+
+    public bool IniciarAnimacaoObjeto(
+        Sprite[] frames,
+        float fps,
+        System.Action aoArremessar)
+    {
+        if (!PodeInteragirComObjeto() || frames == null || frames.Length == 0)
+            return false;
+
+        emInteracaoObjeto = true;
+        movimento = 0f;
+        defendendo = false;
+        if (rb != null)
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+
+        IA_LimparComandos();
+        if (audioSourcePassos != null) audioSourcePassos.Stop();
+        PrepararEscalaEPivoAnimacaoObjeto(frames);
+        rotinaInteracaoObjeto = StartCoroutine(RotinaAnimacaoObjeto(frames, fps, aoArremessar));
+        return true;
+    }
+
+    public Vector3 ObterPosicaoCintura()
+    {
+        if (spriteRenderer == null) return transform.position + Vector3.up;
+        Sprite neutro = dadosPersonagem != null && dadosPersonagem.framesIdle != null &&
+            dadosPersonagem.framesIdle.Length > 0 ? dadosPersonagem.framesIdle[0] : spriteRenderer.sprite;
+        if (neutro == null) return spriteRenderer.bounds.center;
+        Bounds corpo = neutro.bounds;
+        return spriteRenderer.transform.TransformPoint(new Vector3(corpo.center.x,
+            Mathf.Lerp(corpo.min.y, corpo.max.y, 0.52f), corpo.center.z));
+    }
+
+    private void PrepararEscalaEPivoAnimacaoObjeto(Sprite[] frames)
+    {
+        if (spriteRenderer == null || frames[0] == null) return;
+        rendererAtivoAntesInteracao = spriteRenderer.enabled;
+        Sprite neutro = dadosPersonagem.framesIdle != null && dadosPersonagem.framesIdle.Length > 0
+            ? dadosPersonagem.framesIdle[0] : spriteRenderer.sprite;
+        float altura = 0f;
+        foreach (Sprite frame in frames)
+            if (frame != null) altura = Mathf.Max(altura, frame.bounds.size.y);
+        float fator = neutro != null && altura > 0.01f ? neutro.bounds.size.y / altura : 1f;
+        // Apenas o desenho muda de escala: o corpo físico e o pivô do lutador
+        // continuam no lugar durante os cinco frames da interação.
+        GameObject visual = new GameObject("AnimacaoInteracao");
+        visual.transform.SetParent(spriteRenderer.transform, false);
+        visual.transform.localScale = Vector3.one * fator;
+        visual.transform.localPosition = Vector3.up * (neutro != null ? neutro.bounds.min.y : 0f);
+        rendererInteracao = visual.AddComponent<SpriteRenderer>();
+        rendererInteracao.sprite = frames[0];
+        rendererInteracao.sharedMaterial = spriteRenderer.sharedMaterial;
+        rendererInteracao.sortingLayerID = spriteRenderer.sortingLayerID;
+        rendererInteracao.sortingOrder = spriteRenderer.sortingOrder;
+        rendererInteracao.color = spriteRenderer.color;
+        rendererInteracao.flipX = spriteRenderer.flipX;
+        spriteRenderer.enabled = false;
+    }
+
+    private void RestaurarSpriteDepoisDaInteracao()
+    {
+        if (rendererInteracao == null) return;
+        Destroy(rendererInteracao.gameObject);
+        rendererInteracao = null;
+        if (spriteRenderer != null) spriteRenderer.enabled = rendererAtivoAntesInteracao;
+    }
+
+    private void CancelarInteracaoObjeto()
+    {
+        if (rotinaInteracaoObjeto != null) StopCoroutine(rotinaInteracaoObjeto);
+        rotinaInteracaoObjeto = null;
+        RestaurarSpriteDepoisDaInteracao();
+        emInteracaoObjeto = false;
+    }
+
+    private IEnumerator RotinaAnimacaoObjeto(
+        Sprite[] frames,
+        float fps,
+        System.Action aoArremessar)
+    {
+        float intervalo = 1f / Mathf.Max(1f, fps);
+        int frameArremesso = frames.Length == 2 ? 1 : Mathf.Clamp(frames.Length - 2, 0, frames.Length - 1);
+        for (int i = 0; i < frames.Length; i++)
+        {
+            if (rendererInteracao != null && frames[i] != null)
+                rendererInteracao.sprite = frames[i];
+
+            if (i == frameArremesso)
+                aoArremessar?.Invoke();
+
+            yield return new WaitForSeconds(intervalo);
+        }
+
+        RestaurarSpriteDepoisDaInteracao();
+        rotinaInteracaoObjeto = null;
+        emInteracaoObjeto = false;
+        estadoAtual = EstadoAnim.Idle;
+        estadoAnterior = EstadoAnim.Idle;
+        frameAtual = 0;
+        cronometroFrame = 0f;
+        animacaoUmaVezAtiva = false;
+        AplicarFrameAtual();
+    }
+
     public bool EstaAtacando() => animacaoUmaVezAtiva &&
         (estadoAtual == EstadoAnim.Attack ||
          estadoAtual == EstadoAnim.Special ||
          estadoAtual == EstadoAnim.Ultimate);
     public bool EstaLevandoHit() => animacaoUmaVezAtiva && estadoAtual == EstadoAnim.Hit;
+    // O salto especial controla sua própria coroutine e não mantém
+    // animacaoUmaVezAtiva; EstaAtacando() sozinho não cobre esse estado.
+    public bool EstaExecutandoHabilidadeUnica() => emHabilidadeUnica;
     public EstadoAnim ObterEstadoAnim() => estadoAtual;
 
     // A IA consulta a mesma regra do jogador para não solicitar golpes que o
     // controlador recusará por falta de energia.
+    public bool IA_PodeUsarAtaque() => dadosPersonagem != null &&
+        energiaAtual >= Mathf.Max(0f, dadosPersonagem.custoAtaque);
     public bool IA_PodeUsarEspecial() => PodeUsarEspecial();
     public bool IA_PodeUsarUltimate() => PodeUsarUltimate();
 
@@ -1785,7 +2418,9 @@ public class LutadorController2D : MonoBehaviour
     // ── IA ────────────────────────────────────────────────────────────────
     public void IA_DefinirMovimento(float valor) { if (!controladoPorIA) return; movimentoIA = Mathf.Clamp(valor, -1f, 1f); }
     public void IA_DefinirDefesa(bool valor) { if (!controladoPorIA) return; defesaIA = valor; }
-    public void IA_SolicitarPulo() { if (!controladoPorIA) return; puloIASolicitado = true; }
+    // O pulo normal foi removido. Mantém a API para não quebrar referências
+    // antigas da IA, mas qualquer solicitação é deliberadamente ignorada.
+    public void IA_SolicitarPulo() { }
     public void IA_SolicitarAtaque() { if (!controladoPorIA) return; ataqueIASolicitado = true; }
     public void IA_SolicitarEspecial() { if (!controladoPorIA) return; especialIASolicitado = true; }
     public void IA_SolicitarUltimate() { if (!controladoPorIA) return; ultimateIASolicitado = true; }
@@ -1793,7 +2428,7 @@ public class LutadorController2D : MonoBehaviour
     {
         if (!controladoPorIA) return;
         movimentoIA = 0f; defesaIA = false;
-        puloIASolicitado = false; ataqueIASolicitado = false;
+        ataqueIASolicitado = false;
         especialIASolicitado = false; ultimateIASolicitado = false;
     }
 
@@ -1817,6 +2452,18 @@ public class LutadorController2D : MonoBehaviour
         animacaoUmaVezAtiva = true;
         frameAtual = 0;
 
+        if (novoEstado == EstadoAnim.Special)
+        {
+            projetilTintaDisparadoNesteEspecial = false;
+            somPincelTocadoNesteEspecial = false;
+        }
+
+        if (novoEstado == EstadoAnim.Ultimate)
+        {
+            paletaCriadaNesteUltimate = false;
+            frascosCarrieroArremessadosNesteUltimate = false;
+        }
+
         if (novoEstado == EstadoAnim.Attack)
         {
             faseAtaqueAtual = FaseAtaque.Windup;
@@ -1839,8 +2486,6 @@ public class LutadorController2D : MonoBehaviour
                 estadoAtual = EstadoAnim.Death;
             else if (defendendo)
                 estadoAtual = EstadoAnim.Defend;
-            else if (!estaNoChao)
-                estadoAtual = EstadoAnim.Jump;
             else if (Mathf.Abs(movimento) > 0.01f)
                 estadoAtual = EstadoAnim.Move;
             else
@@ -1867,8 +2512,6 @@ public class LutadorController2D : MonoBehaviour
                 novoEstado = EstadoAnim.Death;
             else if (defendendo)
                 novoEstado = EstadoAnim.Defend;
-            else if (!estaNoChao)
-                novoEstado = EstadoAnim.Jump;
             else if (Mathf.Abs(movimento) > 0.01f)
                 novoEstado = EstadoAnim.Move;
             else
@@ -1881,14 +2524,6 @@ public class LutadorController2D : MonoBehaviour
                 cronometroFrame = 0f;
                 AplicarFrameAtual();
             }
-        }
-
-        // ── Pulo: 2 poses fixas (subindo / caindo) controladas pela física, ──
-        // ── não por um timer de fps como as outras animações ────────────────
-        if (estadoAtual == EstadoAnim.Jump)
-        {
-            AtualizarFrameJump();
-            return;
         }
 
         // ── Ultimate único: segura a pose de disparo enquanto o raio estiver na
@@ -2001,38 +2636,115 @@ public class LutadorController2D : MonoBehaviour
         }
     }
 
-    // Pulo: frame 0 = subindo (velocidade Y positiva), frame 1 = caindo (Y negativa ou
-    // zero no ápice). Funciona pra qualquer personagem, desde que framesJump tenha 2
-    // sprites — se tiver só 1, fica só nele; se tiver mais de 2, os extras não são usados.
-    void AtualizarFrameJump()
-    {
-        Sprite[] frames = ObterFramesDoEstado(EstadoAnim.Jump);
-        if (frames == null || frames.Length == 0 || spriteRenderer == null) return;
-
-        int novoFrame;
-        if (frames.Length == 1)
-        {
-            novoFrame = 0;
-        }
-        else
-        {
-            bool subindo = rb != null && rb.linearVelocity.y > 0.01f;
-            novoFrame = subindo ? 0 : 1;
-            novoFrame = Mathf.Min(novoFrame, frames.Length - 1);
-        }
-
-        if (novoFrame != frameAtual)
-        {
-            frameAtual = novoFrame;
-            AplicarFrameAtual();
-        }
-    }
-
     void AplicarFrameAtual()
     {
         Sprite[] frames = ObterFramesDoEstado(estadoAtual);
         if (frames == null || frames.Length == 0) return;
         int idx = Mathf.Clamp(frameAtual, 0, frames.Length - 1);
+        if (frames[idx] != null)
+            spriteRenderer.sprite = frames[idx];
+
+        if (estadoAtual == EstadoAnim.Ultimate && animacaoUmaVezAtiva &&
+            dadosPersonagem.usaPaletaTintaUltimate && !paletaCriadaNesteUltimate &&
+            idx == dadosPersonagem.indiceCriacaoPaletaUltimate)
+        {
+            paletaCriadaNesteUltimate = true;
+            PaletaUltimateRenata.Criar(this, oponente);
+        }
+
+        if (estadoAtual == EstadoAnim.Ultimate && animacaoUmaVezAtiva &&
+            dadosPersonagem.usaUltimateFrascosCarriero &&
+            !frascosCarrieroArremessadosNesteUltimate && idx == 1)
+        {
+            frascosCarrieroArremessadosNesteUltimate = true;
+            FrascoUltimateCarriero.CriarTres(this, oponente);
+        }
+
+        if (estadoAtual == EstadoAnim.Special && animacaoUmaVezAtiva &&
+            dadosPersonagem.usaProjetilTintaEspecial &&
+            !somPincelTocadoNesteEspecial &&
+            idx == Mathf.Max(0, dadosPersonagem.frameDisparoProjetilTinta - 1))
+        {
+            somPincelTocadoNesteEspecial = true;
+            TocarSom(ObterTrechoPincel(), dadosPersonagem.volumeEspecial);
+        }
+
+        if (estadoAtual == EstadoAnim.Special && animacaoUmaVezAtiva &&
+            dadosPersonagem.usaProjetilTintaEspecial &&
+            !projetilTintaDisparadoNesteEspecial &&
+            idx == dadosPersonagem.frameDisparoProjetilTinta)
+        {
+            projetilTintaDisparadoNesteEspecial = true;
+            ProjetilTintaEspecial.Criar(this, oponente);
+        }
+    }
+
+    AudioClip ObterTrechoPincel()
+    {
+        AudioClip fonte = dadosPersonagem.somEspecial;
+        if (fonte == null) return null;
+        if (origemSomPincelCurto == fonte && somPincelCurto != null) return somPincelCurto;
+
+        if (somPincelCurto != null)
+            Destroy(somPincelCurto);
+        somPincelCurto = null;
+        origemSomPincelCurto = fonte;
+
+        int canais = fonte.channels;
+        int amostrasPorCanal = fonte.samples;
+        int comprimento = Mathf.Min(amostrasPorCanal, Mathf.RoundToInt(fonte.frequency * 0.36f));
+        if (canais <= 0 || comprimento <= 0 || comprimento == amostrasPorCanal)
+            return fonte;
+
+        float[] original = new float[amostrasPorCanal * canais];
+        if (!fonte.GetData(original, 0))
+            return fonte;
+
+        // O MP3 tem mais duração que o gesto. Mantém o trecho em torno do pico
+        // da pincelada e suaviza as bordas para não produzir um estalo no corte.
+        int pico = 0;
+        float maiorAmplitude = 0f;
+        for (int i = 0; i < amostrasPorCanal; i++)
+        for (int canal = 0; canal < canais; canal++)
+        {
+            float amplitude = Mathf.Abs(original[i * canais + canal]);
+            if (amplitude > maiorAmplitude)
+            {
+                maiorAmplitude = amplitude;
+                pico = i;
+            }
+        }
+
+        int inicio = Mathf.Clamp(pico - Mathf.RoundToInt(fonte.frequency * 0.12f),
+            0, amostrasPorCanal - comprimento);
+        float[] trecho = new float[comprimento * canais];
+        System.Array.Copy(original, inicio * canais, trecho, 0, trecho.Length);
+        int rampa = Mathf.Max(1, Mathf.RoundToInt(fonte.frequency * 0.025f));
+        for (int i = 0; i < rampa && i < comprimento; i++)
+        for (int canal = 0; canal < canais; canal++)
+        {
+            trecho[i * canais + canal] *= i / (float)rampa;
+            trecho[(comprimento - 1 - i) * canais + canal] *= i / (float)rampa;
+        }
+
+        somPincelCurto = AudioClip.Create(fonte.name + "_RenataCurto", comprimento,
+            canais, fonte.frequency, false);
+        if (!somPincelCurto.SetData(trecho, 0))
+        {
+            Destroy(somPincelCurto);
+            somPincelCurto = null;
+            return fonte;
+        }
+
+        return somPincelCurto;
+    }
+
+    // Usa uma pose de outro conjunto de frames sem trocar o estado de combate.
+    // O salto do Jamanta usa estes frames enquanto o Rigidbody2D sobe e cai.
+    void AplicarSpriteTemporario(Sprite[] frames, int indice)
+    {
+        if (spriteRenderer == null || frames == null || frames.Length == 0) return;
+        int idx = Mathf.Clamp(indice, 0, frames.Length - 1);
         if (frames[idx] != null)
             spriteRenderer.sprite = frames[idx];
     }
@@ -2047,7 +2759,10 @@ public class LutadorController2D : MonoBehaviour
             case EstadoAnim.Jump: return ComVarianteFogo(dadosPersonagem.framesJump, dadosPersonagem.framesJumpFogo);
             case EstadoAnim.Defend: return ComVarianteFogo(dadosPersonagem.framesDefend, dadosPersonagem.framesDefendFogo);
             case EstadoAnim.Attack: return ComVarianteFogo(dadosPersonagem.framesAttack, dadosPersonagem.framesAttackFogo);
-            case EstadoAnim.Special: return dadosPersonagem.framesSpecial;
+            case EstadoAnim.Special:
+                return bebendoEspecialCarriero && dadosPersonagem.usaEspecialCarriero &&
+                    dadosPersonagem.framesSpecialBeber != null && dadosPersonagem.framesSpecialBeber.Length > 0
+                    ? dadosPersonagem.framesSpecialBeber : dadosPersonagem.framesSpecial;
             case EstadoAnim.Ultimate: return dadosPersonagem.framesUltimate;
             case EstadoAnim.Hit: return dadosPersonagem.framesHit;
             case EstadoAnim.Death: return dadosPersonagem.framesDeath;
@@ -2099,6 +2814,12 @@ public class LutadorController2D : MonoBehaviour
         audioSource.pitch = dadosPersonagem.pitchEfeitos;
 
         audioSource.PlayOneShot(clip, volumeFinal);
+    }
+
+    public void TocarEfeitoSonoro(AudioClip clip, float volumeIndividual = 1f)
+    {
+        if (dadosPersonagem != null)
+            TocarSom(clip, volumeIndividual);
     }
 
     // Chamado pelo AudioManager (evento OnVolumeChanged) sempre que os sliders de som
@@ -2163,15 +2884,6 @@ public class LutadorController2D : MonoBehaviour
         if (collision.gameObject.layer != LayerMask.NameToLayer("Chao")) return;
         estaNoChao = true;
 
-        // Ao pousar, se estava em Jump, finaliza a animação de uma vez
-        if (animacaoUmaVezAtiva && estadoAtual == EstadoAnim.Jump)
-        {
-            animacaoUmaVezAtiva = false;
-            estadoAtual = estadoAnterior;
-            frameAtual = 0;
-            cronometroFrame = 0f;
-            AplicarFrameAtual();
-        }
     }
 
     private void OnCollisionStay2D(Collision2D collision)
