@@ -1,0 +1,1755 @@
+fileFormatVersion: 2
+guid: d8aa43fc4b8ec9349a1d8a5fe1c95926
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -4072953718067855835
+    second: objetos_corredor_patio_0
+  - first:
+      213: 172064214147528037
+    second: objetos_corredor_patio_1
+  - first:
+      213: -6671047699138000731
+    second: objetos_corredor_patio_2
+  - first:
+      213: 1111385749854741461
+    second: objetos_corredor_patio_3
+  - first:
+      213: 9199750440480952777
+    second: objetos_corredor_patio_4
+  - first:
+      213: 1612758970582593556
+    second: objetos_corredor_patio_5
+  - first:
+      213: 1168821035062586627
+    second: objetos_corredor_patio_6
+  - first:
+      213: 3624296688112274682
+    second: objetos_corredor_patio_7
+  - first:
+      213: -7798129563595691125
+    second: objetos_corredor_patio_8
+  - first:
+      213: 6486631499796798567
+    second: objetos_corredor_patio_9
+  - first:
+      213: 1054386202330998275
+    second: objetos_corredor_patio_10
+  - first:
+      213: 621538361540644458
+    second: objetos_corredor_patio_11
+  - first:
+      213: -4477469196241943468
+    second: objetos_corredor_patio_12
+  - first:
+      213: 9145997193735608585
+    second: objetos_corredor_patio_13
+  - first:
+      213: -3038644915688578490
+    second: objetos_corredor_patio_14
+  - first:
+      213: -4991505752428755050
+    second: objetos_corredor_patio_15
+  - first:
+      213: -1757307588089259067
+    second: objetos_corredor_patio_16
+  - first:
+      213: -7986731068546538380
+    second: objetos_corredor_patio_17
+  - first:
+      213: 1646761346868131910
+    second: objetos_corredor_patio_18
+  - first:
+      213: -127096302414406442
+    second: objetos_corredor_patio_19
+  - first:
+      213: 8765603761632400821
+    second: objetos_corredor_patio_20
+  - first:
+      213: -3452313625908857972
+    second: objetos_corredor_patio_21
+  - first:
+      213: 8273155454518896386
+    second: objetos_corredor_patio_22
+  - first:
+      213: -4175875098833726517
+    second: objetos_corredor_patio_23
+  - first:
+      213: 2554433520571502067
+    second: objetos_corredor_patio_24
+  - first:
+      213: 4977151144606767055
+    second: objetos_corredor_patio_25
+  - first:
+      213: -4131793377547825385
+    second: objetos_corredor_patio_26
+  - first:
+      213: -6270106982645404857
+    second: objetos_corredor_patio_27
+  - first:
+      213: -2975510342197228869
+    second: objetos_corredor_patio_28
+  - first:
+      213: -6657221385272999546
+    second: objetos_corredor_patio_29
+  - first:
+      213: -4146902988698096641
+    second: objetos_corredor_patio_30
+  - first:
+      213: -5440602545910198394
+    second: objetos_corredor_patio_31
+  - first:
+      213: 6582994603826337504
+    second: objetos_corredor_patio_32
+  - first:
+      213: 9101547797221413376
+    second: objetos_corredor_patio_33
+  - first:
+      213: -3637215023147564390
+    second: objetos_corredor_patio_34
+  - first:
+      213: 6073869897544873416
+    second: objetos_corredor_patio_35
+  - first:
+      213: 1321958616750012713
+    second: objetos_corredor_patio_36
+  - first:
+      213: 5844771648813891465
+    second: objetos_corredor_patio_37
+  - first:
+      213: -8839604267727297908
+    second: objetos_corredor_patio_38
+  - first:
+      213: -2531530215281361130
+    second: objetos_corredor_patio_39
+  - first:
+      213: -5990114812300260201
+    second: objetos_corredor_patio_40
+  - first:
+      213: -8358982108990757984
+    second: objetos_corredor_patio_41
+  - first:
+      213: -7194826205928665309
+    second: objetos_corredor_patio_42
+  - first:
+      213: -4369728067721506391
+    second: objetos_corredor_patio_43
+  - first:
+      213: -7089082831858451484
+    second: objetos_corredor_patio_44
+  - first:
+      213: 5059906672413527105
+    second: objetos_corredor_patio_45
+  - first:
+      213: -1408959026980752989
+    second: objetos_corredor_patio_46
+  - first:
+      213: -262330895065091803
+    second: objetos_corredor_patio_47
+  - first:
+      213: 1911631345984676961
+    second: objetos_corredor_patio_48
+  - first:
+      213: -4105714908954845485
+    second: objetos_corredor_patio_49
+  - first:
+      213: 8159028742849584377
+    second: objetos_corredor_patio_50
+  - first:
+      213: -6328316915042945783
+    second: objetos_corredor_patio_51
+  - first:
+      213: -7166114289570464872
+    second: objetos_corredor_patio_52
+  - first:
+      213: 7640824203498264028
+    second: objetos_corredor_patio_53
+  - first:
+      213: 7096211138777469974
+    second: objetos_corredor_patio_54
+  - first:
+      213: -309325994207260242
+    second: objetos_corredor_patio_55
+  - first:
+      213: -8177107630983152994
+    second: objetos_corredor_patio_56
+  - first:
+      213: -4006268173414263600
+    second: objetos_corredor_patio_57
+  - first:
+      213: 7573171116816826662
+    second: objetos_corredor_patio_58
+  - first:
+      213: 2998085774580683316
+    second: objetos_corredor_patio_59
+  - first:
+      213: -110012740309850266
+    second: objetos_corredor_patio_60
+  - first:
+      213: -3427842606431589501
+    second: objetos_corredor_patio_61
+  - first:
+      213: -363120168284650109
+    second: objetos_corredor_patio_62
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 1
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: objetos_corredor_patio_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 574
+        width: 516
+        height: 677
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 52e75ff3c26f977c0800000000000000
+      internalID: -4072953718067855835
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_1
+      rect:
+        serializedVersion: 2
+        x: 530
+        y: 1132
+        width: 84
+        height: 106
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 565f1dabd7b436200800000000000000
+      internalID: 172064214147528037
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_2
+      rect:
+        serializedVersion: 2
+        x: 756
+        y: 652
+        width: 383
+        height: 570
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5a8413d567dab63a0800000000000000
+      internalID: -6671047699138000731
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_3
+      rect:
+        serializedVersion: 2
+        x: 900
+        y: 1191
+        width: 26
+        height: 37
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5d3e58c737f6c6f00800000000000000
+      internalID: 1111385749854741461
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_4
+      rect:
+        serializedVersion: 2
+        x: 936
+        y: 1211
+        width: 14
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9c15c1388441caf70800000000000000
+      internalID: 9199750440480952777
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_5
+      rect:
+        serializedVersion: 2
+        x: 956
+        y: 1215
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 41076ed2dbba16610800000000000000
+      internalID: 1612758970582593556
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_6
+      rect:
+        serializedVersion: 2
+        x: 961
+        y: 1212
+        width: 15
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 30de8e8e98c783010800000000000000
+      internalID: 1168821035062586627
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_7
+      rect:
+        serializedVersion: 2
+        x: 908
+        y: 1175
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: afc8e8fa2a61c4230800000000000000
+      internalID: 3624296688112274682
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_8
+      rect:
+        serializedVersion: 2
+        x: 920
+        y: 1164
+        width: 44
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b8b28696a7a77c390800000000000000
+      internalID: -7798129563595691125
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_9
+      rect:
+        serializedVersion: 2
+        x: 577
+        y: 1138
+        width: 7
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 76c5f3e3bf4250a50800000000000000
+      internalID: 6486631499796798567
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_10
+      rect:
+        serializedVersion: 2
+        x: 619
+        y: 1130
+        width: 35
+        height: 30
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 30623062aaee1ae00800000000000000
+      internalID: 1054386202330998275
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_11
+      rect:
+        serializedVersion: 2
+        x: 1157
+        y: 1096
+        width: 62
+        height: 75
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a6e88e5c8d520a800800000000000000
+      internalID: 621538361540644458
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_12
+      rect:
+        serializedVersion: 2
+        x: 518
+        y: 1062
+        width: 26
+        height: 49
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 454ce391d75dcd1c0800000000000000
+      internalID: -4477469196241943468
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_13
+      rect:
+        serializedVersion: 2
+        x: 522
+        y: 1014
+        width: 12
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 90994597dfb1dee70800000000000000
+      internalID: 9145997193735608585
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_14
+      rect:
+        serializedVersion: 2
+        x: 524
+        y: 945
+        width: 42
+        height: 62
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 642e5d17c8094d5d0800000000000000
+      internalID: -3038644915688578490
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_15
+      rect:
+        serializedVersion: 2
+        x: 536
+        y: 1002
+        width: 10
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6974a2cd6fb9abab0800000000000000
+      internalID: -4991505752428755050
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_16
+      rect:
+        serializedVersion: 2
+        x: 539
+        y: 1100
+        width: 9
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5cb57da2f0acc97e0800000000000000
+      internalID: -1757307588089259067
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_17
+      rect:
+        serializedVersion: 2
+        x: 555
+        y: 1108
+        width: 23
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 47425be986e692190800000000000000
+      internalID: -7986731068546538380
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_18
+      rect:
+        serializedVersion: 2
+        x: 561
+        y: 1042
+        width: 35
+        height: 29
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6483be558b87ad610800000000000000
+      internalID: 1646761346868131910
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_19
+      rect:
+        serializedVersion: 2
+        x: 577
+        y: 1000
+        width: 23
+        height: 29
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6dcd25a16967c3ef0800000000000000
+      internalID: -127096302414406442
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_20
+      rect:
+        serializedVersion: 2
+        x: 579
+        y: 1072
+        width: 17
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5b55de5dd2ea5a970800000000000000
+      internalID: 8765603761632400821
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_21
+      rect:
+        serializedVersion: 2
+        x: 603
+        y: 973
+        width: 69
+        height: 145
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c8336726c0be610d0800000000000000
+      internalID: -3452313625908857972
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_22
+      rect:
+        serializedVersion: 2
+        x: 1222
+        y: 931
+        width: 11
+        height: 84
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2072f268d0720d270800000000000000
+      internalID: 8273155454518896386
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_23
+      rect:
+        serializedVersion: 2
+        x: 506
+        y: 931
+        width: 16
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bc3dd9be8bf4c06c0800000000000000
+      internalID: -4175875098833726517
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_24
+      rect:
+        serializedVersion: 2
+        x: 615
+        y: 921
+        width: 23
+        height: 27
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3fdc304c0cb237320800000000000000
+      internalID: 2554433520571502067
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_25
+      rect:
+        serializedVersion: 2
+        x: 643
+        y: 931
+        width: 17
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fc717bf8894621540800000000000000
+      internalID: 4977151144606767055
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_26
+      rect:
+        serializedVersion: 2
+        x: 1141
+        y: 875
+        width: 52
+        height: 74
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 71f43f570dbe8a6c0800000000000000
+      internalID: -4131793377547825385
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_27
+      rect:
+        serializedVersion: 2
+        x: 36
+        y: 921
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 74b69b37bea1cf8a0800000000000000
+      internalID: -6270106982645404857
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_28
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 882
+        width: 45
+        height: 40
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bba45d3db1dd4b6d0800000000000000
+      internalID: -2975510342197228869
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_29
+      rect:
+        serializedVersion: 2
+        x: 557
+        y: 843
+        width: 21
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6814babeb6ccc93a0800000000000000
+      internalID: -6657221385272999546
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_30
+      rect:
+        serializedVersion: 2
+        x: 561
+        y: 888
+        width: 21
+        height: 28
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ffbe4a8f3bd3376c0800000000000000
+      internalID: -4146902988698096641
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_31
+      rect:
+        serializedVersion: 2
+        x: 635
+        y: 819
+        width: 41
+        height: 64
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 68fcfee5fc81f74b0800000000000000
+      internalID: -5440602545910198394
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_32
+      rect:
+        serializedVersion: 2
+        x: 498
+        y: 706
+        width: 80
+        height: 100
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0e6d167c6be7b5b50800000000000000
+      internalID: 6582994603826337504
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_33
+      rect:
+        serializedVersion: 2
+        x: 547
+        y: 568
+        width: 163
+        height: 246
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0021f9fdf713f4e70800000000000000
+      internalID: 9101547797221413376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_34
+      rect:
+        serializedVersion: 2
+        x: 1172
+        y: 793
+        width: 9
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a92439d0534068dc0800000000000000
+      internalID: -3637215023147564390
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_35
+      rect:
+        serializedVersion: 2
+        x: 1179
+        y: 771
+        width: 34
+        height: 35
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c5b917bd78ba4450800000000000000
+      internalID: 6073869897544873416
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_36
+      rect:
+        serializedVersion: 2
+        x: 1091
+        y: 580
+        width: 134
+        height: 85
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 929b62f9b5a885210800000000000000
+      internalID: 1321958616750012713
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_37
+      rect:
+        serializedVersion: 2
+        x: 1163
+        y: 664
+        width: 8
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 98f73d009dccc1150800000000000000
+      internalID: 5844771648813891465
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_38
+      rect:
+        serializedVersion: 2
+        x: 946
+        y: 578
+        width: 24
+        height: 33
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c826613b0ca635580800000000000000
+      internalID: -8839604267727297908
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_39
+      rect:
+        serializedVersion: 2
+        x: 1147
+        y: 580
+        width: 10
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 61f7cfb8ea23edcd0800000000000000
+      internalID: -2531530215281361130
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_40
+      rect:
+        serializedVersion: 2
+        x: 1149
+        y: 584
+        width: 10
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 79c8901b056dedca0800000000000000
+      internalID: -5990114812300260201
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_41
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 520
+        height: 551
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0a3a2c54f0eeefb80800000000000000
+      internalID: -8358982108990757984
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_42
+      rect:
+        serializedVersion: 2
+        x: 494
+        y: 487
+        width: 18
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 32f43fe7fa7d62c90800000000000000
+      internalID: -7194826205928665309
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_43
+      rect:
+        serializedVersion: 2
+        x: 555
+        y: 471
+        width: 91
+        height: 94
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9a1d766697b9b53c0800000000000000
+      internalID: -4369728067721506391
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_44
+      rect:
+        serializedVersion: 2
+        x: 681
+        y: 19
+        width: 542
+        height: 556
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4ebb1c759b48e9d90800000000000000
+      internalID: -7089082831858451484
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_45
+      rect:
+        serializedVersion: 2
+        x: 506
+        y: 449
+        width: 23
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 14c46dd5f46683640800000000000000
+      internalID: 5059906672413527105
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_46
+      rect:
+        serializedVersion: 2
+        x: 525
+        y: 447
+        width: 11
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3a17bbdda3f527ce0800000000000000
+      internalID: -1408959026980752989
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_47
+      rect:
+        serializedVersion: 2
+        x: 528
+        y: 417
+        width: 22
+        height: 43
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 521f80ad0730c5cf0800000000000000
+      internalID: -262330895065091803
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_48
+      rect:
+        serializedVersion: 2
+        x: 538
+        y: 178
+        width: 90
+        height: 284
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1642be6b49a778a10800000000000000
+      internalID: 1911631345984676961
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_49
+      rect:
+        serializedVersion: 2
+        x: 569
+        y: 393
+        width: 11
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3de98b61b029507c0800000000000000
+      internalID: -4105714908954845485
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_50
+      rect:
+        serializedVersion: 2
+        x: 84
+        y: 358
+        width: 10
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9fc50c9c961ba3170800000000000000
+      internalID: 8159028742849584377
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_51
+      rect:
+        serializedVersion: 2
+        x: 104
+        y: 290
+        width: 6
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 905f4cc6b4d4d28a0800000000000000
+      internalID: -6328316915042945783
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_52
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 274
+        width: 14
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89b3d467509dc8c90800000000000000
+      internalID: -7166114289570464872
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_53
+      rect:
+        serializedVersion: 2
+        x: 22
+        y: 208
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cd598b85129a90a60800000000000000
+      internalID: 7640824203498264028
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_54
+      rect:
+        serializedVersion: 2
+        x: 257
+        y: 37
+        width: 18
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6145002fe6eca7260800000000000000
+      internalID: 7096211138777469974
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_55
+      rect:
+        serializedVersion: 2
+        x: 303
+        y: 37
+        width: 18
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ea15b7ba5ad05bbf0800000000000000
+      internalID: -309325994207260242
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_56
+      rect:
+        serializedVersion: 2
+        x: 346
+        y: 16
+        width: 7
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e9afc1d0fe3158e80800000000000000
+      internalID: -8177107630983152994
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_57
+      rect:
+        serializedVersion: 2
+        x: 530
+        y: 21
+        width: 8
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0d490b88250e668c0800000000000000
+      internalID: -4006268173414263600
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_58
+      rect:
+        serializedVersion: 2
+        x: 534
+        y: 0
+        width: 123
+        height: 125
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6218d11a10f491960800000000000000
+      internalID: 7573171116816826662
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_59
+      rect:
+        serializedVersion: 2
+        x: 538
+        y: 32
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4329800a0275b9920800000000000000
+      internalID: 2998085774580683316
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_60
+      rect:
+        serializedVersion: 2
+        x: 948
+        y: 27
+        width: 12
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 667601ddef7297ef0800000000000000
+      internalID: -110012740309850266
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_61
+      rect:
+        serializedVersion: 2
+        x: 1021
+        y: 15
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 38b22b99f4bdd60d0800000000000000
+      internalID: -3427842606431589501
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: objetos_corredor_patio_62
+      rect:
+        serializedVersion: 2
+        x: 1027
+        y: 15
+        width: 9
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3850d9e7120f5faf0800000000000000
+      internalID: -363120168284650109
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      objetos_corredor_patio_0: -4072953718067855835
+      objetos_corredor_patio_1: 172064214147528037
+      objetos_corredor_patio_10: 1054386202330998275
+      objetos_corredor_patio_11: 621538361540644458
+      objetos_corredor_patio_12: -4477469196241943468
+      objetos_corredor_patio_13: 9145997193735608585
+      objetos_corredor_patio_14: -3038644915688578490
+      objetos_corredor_patio_15: -4991505752428755050
+      objetos_corredor_patio_16: -1757307588089259067
+      objetos_corredor_patio_17: -7986731068546538380
+      objetos_corredor_patio_18: 1646761346868131910
+      objetos_corredor_patio_19: -127096302414406442
+      objetos_corredor_patio_2: -6671047699138000731
+      objetos_corredor_patio_20: 8765603761632400821
+      objetos_corredor_patio_21: -3452313625908857972
+      objetos_corredor_patio_22: 8273155454518896386
+      objetos_corredor_patio_23: -4175875098833726517
+      objetos_corredor_patio_24: 2554433520571502067
+      objetos_corredor_patio_25: 4977151144606767055
+      objetos_corredor_patio_26: -4131793377547825385
+      objetos_corredor_patio_27: -6270106982645404857
+      objetos_corredor_patio_28: -2975510342197228869
+      objetos_corredor_patio_29: -6657221385272999546
+      objetos_corredor_patio_3: 1111385749854741461
+      objetos_corredor_patio_30: -4146902988698096641
+      objetos_corredor_patio_31: -5440602545910198394
+      objetos_corredor_patio_32: 6582994603826337504
+      objetos_corredor_patio_33: 9101547797221413376
+      objetos_corredor_patio_34: -3637215023147564390
+      objetos_corredor_patio_35: 6073869897544873416
+      objetos_corredor_patio_36: 1321958616750012713
+      objetos_corredor_patio_37: 5844771648813891465
+      objetos_corredor_patio_38: -8839604267727297908
+      objetos_corredor_patio_39: -2531530215281361130
+      objetos_corredor_patio_4: 9199750440480952777
+      objetos_corredor_patio_40: -5990114812300260201
+      objetos_corredor_patio_41: -8358982108990757984
+      objetos_corredor_patio_42: -7194826205928665309
+      objetos_corredor_patio_43: -4369728067721506391
+      objetos_corredor_patio_44: -7089082831858451484
+      objetos_corredor_patio_45: 5059906672413527105
+      objetos_corredor_patio_46: -1408959026980752989
+      objetos_corredor_patio_47: -262330895065091803
+      objetos_corredor_patio_48: 1911631345984676961
+      objetos_corredor_patio_49: -4105714908954845485
+      objetos_corredor_patio_5: 1612758970582593556
+      objetos_corredor_patio_50: 8159028742849584377
+      objetos_corredor_patio_51: -6328316915042945783
+      objetos_corredor_patio_52: -7166114289570464872
+      objetos_corredor_patio_53: 7640824203498264028
+      objetos_corredor_patio_54: 7096211138777469974
+      objetos_corredor_patio_55: -309325994207260242
+      objetos_corredor_patio_56: -8177107630983152994
+      objetos_corredor_patio_57: -4006268173414263600
+      objetos_corredor_patio_58: 7573171116816826662
+      objetos_corredor_patio_59: 2998085774580683316
+      objetos_corredor_patio_6: 1168821035062586627
+      objetos_corredor_patio_60: -110012740309850266
+      objetos_corredor_patio_61: -3427842606431589501
+      objetos_corredor_patio_62: -363120168284650109
+      objetos_corredor_patio_7: 3624296688112274682
+      objetos_corredor_patio_8: -7798129563595691125
+      objetos_corredor_patio_9: 6486631499796798567
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

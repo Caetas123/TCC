@@ -9,6 +9,8 @@ public class TelaSelecaoArena : MonoBehaviour
     [Header("Botões das arenas")]
     public Button btnArena1;
     public Button btnArena2;
+    public Button btnArena3;
+    public Button btnArena4;
     public Button btnArenaAleatoria;
 
     [Header("Destaques das arenas")]
@@ -56,14 +58,18 @@ public class TelaSelecaoArena : MonoBehaviour
     private int roundsSelecionados = -1;
     private int tempoSelecionado = -2; // -2 = não escolhido | -1 = infinito
     private bool sorteando = false;
+    private readonly Button[] cartoesArena = new Button[4];
+    private readonly Image[] destaquesCartoesArena = new Image[4];
+    private readonly LocalizedText[] titulosCartoesArena = new LocalizedText[4];
 
     // Grupo 0 = Voltar (sozinho, topo)
-    // Grupo 1 = arenas — Arena1 / Aleatório / Arena2, na mesma linha
+    // Grupo 1 = quatro arenas (linha superior)
     // Grupo 2 = rounds + tempo linha 1 (Round1..Round5 ←→ 30s..60s)
     // Grupo 3 = tempo linha 2 (90s ←→ ∞)
     // Grupo 4 = START
+    // Grupo 5 = arena aleatória, abaixo das quatro arenas
     private int grupoAtual = 1;
-    private int indiceArena = 0;            // 0 arena1 | 1 aleatório | 2 arena2
+    private int indiceArena = 0;            // 0..3 arenas
     private int indiceLinhaRoundsTime = 1;  // 0=1r | 1=3r | 2=5r | 3=30s | 4=60s
     private int indiceLinha2 = 0;           // 0=90s | 1=∞
     private int indiceRounds = 1;           // mantido para compatibilidade
@@ -86,7 +92,7 @@ public class TelaSelecaoArena : MonoBehaviour
     private KeyCode p2Confirmar;
     private KeyCode p2Voltar;
 
-    private readonly Color corDestaqueVisivel = new Color(1f, 1f, 1f, 1f);
+    private readonly Color corDestaqueVisivel = new Color(1f, 0.82f, 0.08f, 1f);
     private readonly Color corDestaqueHover = new Color(1f, 1f, 1f, 0.5f);
     private readonly Color corDestaqueInvisivel = new Color(1f, 1f, 1f, 0f);
 
@@ -109,6 +115,7 @@ public class TelaSelecaoArena : MonoBehaviour
     {
         CarregarTeclas();
         GuardarCoresOriginais();
+        InicializarCartoesArenas();
 
         ResetarDestaquesArena();
 
@@ -131,6 +138,32 @@ public class TelaSelecaoArena : MonoBehaviour
 
         // #21 — atualiza textos quando idioma mudar
         LanguageManager.OnLanguageChanged += AtualizarTextosIdioma;
+    }
+
+    void InicializarCartoesArenas()
+    {
+        if (btnArena1 == null || btnArena2 == null || btnArena3 == null || btnArena4 == null)
+        {
+            Debug.LogError("Seleção de arena: os quatro cartões devem estar ligados na cena.");
+            return;
+        }
+
+        Transform raiz = btnArena1.transform.parent;
+        cartoesArena[0] = btnArena1;
+        cartoesArena[1] = btnArena2;
+        cartoesArena[2] = btnArena3;
+        cartoesArena[3] = btnArena4;
+        for (int i = 0; i < cartoesArena.Length; i++)
+        {
+            Button cartao = cartoesArena[i];
+            destaquesCartoesArena[i] = cartao.transform.Find("Destaque")?.GetComponent<Image>();
+            Transform titulo = raiz.Find("TituloArena" + (i + 1));
+            titulosCartoesArena[i] = titulo != null ? titulo.GetComponent<LocalizedText>() : null;
+            if (titulosCartoesArena[i] == null)
+                Debug.LogError("Seleção de arena: título da arena " + (i + 1) + " ausente na cena.");
+        }
+
+        AtualizarDestaquesArena();
     }
 
     void OnDestroy()
@@ -227,25 +260,19 @@ public class TelaSelecaoArena : MonoBehaviour
 
     void ConfigurarBotoes()
     {
-        if (btnArena1 != null)
+        for (int i = 0; i < cartoesArena.Length; i++)
         {
-            btnArena1.onClick.RemoveAllListeners();
-            btnArena1.onClick.AddListener(() =>
+            Button cartao = cartoesArena[i];
+            if (cartao == null) continue;
+            int arena = i + 1;
+            // Os quatro cartões pertencem à cena e podem ser editados no Inspector.
+            // O clique é registrado aqui para manter a mesma seleção por índice.
+            cartao.onClick = new Button.ButtonClickedEvent();
+            cartao.onClick.AddListener(() =>
             {
                 grupoAtual = 1;
-                indiceArena = 0;
-                EscolherArena1();
-            });
-        }
-
-        if (btnArena2 != null)
-        {
-            btnArena2.onClick.RemoveAllListeners();
-            btnArena2.onClick.AddListener(() =>
-            {
-                grupoAtual = 1;
-                indiceArena = 2;
-                EscolherArena2();
+                indiceArena = arena - 1;
+                EscolherArena(arena);
             });
         }
 
@@ -254,8 +281,7 @@ public class TelaSelecaoArena : MonoBehaviour
             btnArenaAleatoria.onClick.RemoveAllListeners();
             btnArenaAleatoria.onClick.AddListener(() =>
             {
-                grupoAtual = 1;
-                indiceArena = 1;
+                grupoAtual = 5;
                 ArenaAleatoria();
             });
         }
@@ -352,8 +378,8 @@ public class TelaSelecaoArena : MonoBehaviour
 
     void ConfigurarHover()
     {
-        ConfigurarHoverArena(btnArena1, 1);
-        ConfigurarHoverArena(btnArena2, 2);
+        for (int i = 0; i < cartoesArena.Length; i++)
+            ConfigurarHoverArena(cartoesArena[i], i + 1);
         ConfigurarHoverArenaAleatoria();
         ConfigurarHoverVoltar();
 
@@ -367,6 +393,26 @@ public class TelaSelecaoArena : MonoBehaviour
         ConfigurarHoverBotao(btnTempoInfinito, 2, 3, 3, 1);
 
         ConfigurarHoverComecar();
+
+        // O foco é desenhado por AtualizarFocoVisualTeclado. A transição
+        // automática do Button preservava o hover do mouse quando o teclado
+        // já tinha mudado para outra opção, acendendo dois contornos.
+        foreach (Button cartao in cartoesArena) DesativarTransicaoNativa(cartao);
+        DesativarTransicaoNativa(btnArenaAleatoria);
+        DesativarTransicaoNativa(btnRound1);
+        DesativarTransicaoNativa(btnRound3);
+        DesativarTransicaoNativa(btnRound5);
+        DesativarTransicaoNativa(btnTempo30);
+        DesativarTransicaoNativa(btnTempo60);
+        DesativarTransicaoNativa(btnTempo90);
+        DesativarTransicaoNativa(btnTempoInfinito);
+        DesativarTransicaoNativa(botaoIniciar);
+        DesativarTransicaoNativa(botaoVoltar);
+    }
+
+    void DesativarTransicaoNativa(Button botao)
+    {
+        if (botao != null) botao.transition = Selectable.Transition.None;
     }
 
     void ConfigurarHoverArenaAleatoria()
@@ -379,8 +425,7 @@ public class TelaSelecaoArena : MonoBehaviour
         hover.aoEntrar = () =>
         {
             if (sorteando) return;
-            grupoAtual = 1;
-            indiceArena = 1;
+            grupoAtual = 5;
             AtualizarFocoVisualTeclado();
         };
 
@@ -430,7 +475,7 @@ public class TelaSelecaoArena : MonoBehaviour
         {
             if (sorteando) return;
             grupoAtual = 1;
-            indiceArena = arena == 1 ? 0 : 2;
+            indiceArena = arena - 1;
             AtualizarFocoVisualTeclado();
         };
 
@@ -468,20 +513,20 @@ public class TelaSelecaoArena : MonoBehaviour
     {
         if (sorteando) return;
 
-        if (Input.GetKeyDown(KeyCode.Escape)) { Voltar(); return; }
+        if (UIInputUtility.WasCancelPressed()) { Voltar(); return; }
 
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        if (UIInputUtility.WasSubmitPressed() || UIInputUtility.WasPlayerConfirmPressed())
         {
             ConfirmarSelecaoTeclado();
             return;
         }
 
-        bool cima      = Input.GetKeyDown(p1Cima)      || Input.GetKeyDown(p2Cima);
-        bool baixo     = Input.GetKeyDown(p1Baixo)     || Input.GetKeyDown(p2Baixo);
-        bool esquerda  = Input.GetKeyDown(p1Esquerda)  || Input.GetKeyDown(p2Esquerda);
-        bool direita   = Input.GetKeyDown(p1Direita)   || Input.GetKeyDown(p2Direita);
-        bool confirmar = Input.GetKeyDown(p1Confirmar) || Input.GetKeyDown(p2Confirmar);
-        bool voltarTecla = Input.GetKeyDown(p1Voltar)  || Input.GetKeyDown(p2Voltar);
+        bool cima      = UIInputUtility.WasKeyPressed(p1Cima)      || UIInputUtility.WasKeyPressed(p2Cima);
+        bool baixo     = UIInputUtility.WasKeyPressed(p1Baixo)     || UIInputUtility.WasKeyPressed(p2Baixo);
+        bool esquerda  = UIInputUtility.WasKeyPressed(p1Esquerda)  || UIInputUtility.WasKeyPressed(p2Esquerda);
+        bool direita   = UIInputUtility.WasKeyPressed(p1Direita)   || UIInputUtility.WasKeyPressed(p2Direita);
+        bool confirmar = UIInputUtility.WasKeyPressed(p1Confirmar) || UIInputUtility.WasKeyPressed(p2Confirmar);
+        bool voltarTecla = UIInputUtility.WasKeyPressed(p1Voltar)  || UIInputUtility.WasKeyPressed(p2Voltar);
 
         if (voltarTecla) { Voltar(); return; }
 
@@ -503,6 +548,10 @@ public class TelaSelecaoArena : MonoBehaviour
                     break;
 
                 case 2:
+                    grupoAtual = 5;
+                    break;
+
+                case 5:
                     grupoAtual = 1;
                     break;
 
@@ -527,6 +576,10 @@ public class TelaSelecaoArena : MonoBehaviour
                     break;
 
                 case 1:
+                    grupoAtual = 5;
+                    break;
+
+                case 5:
                     grupoAtual = 2;
 
                     // Ao descer das arenas, cai primeiro nos rounds
@@ -565,8 +618,7 @@ public class TelaSelecaoArena : MonoBehaviour
             switch (grupoAtual)
             {
                 case 1:
-                    indiceArena--;
-                    if (indiceArena < 0) indiceArena = 2;
+                    indiceArena = (indiceArena + 3) % 4;
                     break;
 
                 case 2:
@@ -590,8 +642,7 @@ public class TelaSelecaoArena : MonoBehaviour
             switch (grupoAtual)
             {
                 case 1:
-                    indiceArena++;
-                    if (indiceArena > 2) indiceArena = 0;
+                    indiceArena = (indiceArena + 1) % 4;
                     break;
 
                 case 2:
@@ -632,9 +683,10 @@ public class TelaSelecaoArena : MonoBehaviour
                 Voltar();
                 break;
             case 1:
-                if (indiceArena == 0) EscolherArena1();
-                else if (indiceArena == 1) ArenaAleatoria();
-                else EscolherArena2();
+                EscolherArena(indiceArena + 1);
+                break;
+            case 5:
+                ArenaAleatoria();
                 break;
             case 2: // Round1..Round5 | 30s | 60s
                 switch (indiceLinhaRoundsTime)
@@ -662,7 +714,7 @@ public class TelaSelecaoArena : MonoBehaviour
         if (botaoVoltar != null)
         {
             bool focado = grupoAtual == 0;
-            if (botaoVoltar.transition == Selectable.Transition.SpriteSwap)
+            if (ObterSpriteNormal(botaoVoltar) != null)
             {
                 Image img = botaoVoltar.GetComponent<Image>();
                 if (img != null)
@@ -683,12 +735,11 @@ public class TelaSelecaoArena : MonoBehaviour
             }
         }
 
-        // Grupo 1 — Arena1 / Aleatório / Arena2, na mesma linha
-        SetDestaqueAleatorio(grupoAtual == 1 && indiceArena == 1 ? corDestaqueHover : corDestaqueInvisivel);
-        if (grupoAtual == 1 && indiceArena == 0 && arenaSelecionada != 1) SetDestaqueArena1(corDestaqueHover);
-        else RestaurarArena1();
-        if (grupoAtual == 1 && indiceArena == 2 && arenaSelecionada != 2) SetDestaqueArena2(corDestaqueHover);
-        else RestaurarArena2();
+        SetDestaqueAleatorio(grupoAtual == 5 ? corDestaqueVisivel : corDestaqueInvisivel);
+        for (int i = 0; i < destaquesCartoesArena.Length; i++)
+            if (destaquesCartoesArena[i] != null)
+                destaquesCartoesArena[i].color = arenaSelecionada == i + 1 || (grupoAtual == 1 && indiceArena == i)
+                    ? corDestaqueVisivel : corDestaqueInvisivel;
 
         // Grupo 2 — Round1..Round5 | 30s | 60s
         DefinirCorFocoOuSelecionado(btnRound1,  grupoAtual == 2 && indiceLinhaRoundsTime == 0, roundsSelecionados == 1,  corOriginalRound1);
@@ -705,7 +756,7 @@ public class TelaSelecaoArena : MonoBehaviour
         if (botaoIniciar != null)
         {
             bool focado = grupoAtual == 4;
-            if (botaoIniciar.transition == Selectable.Transition.SpriteSwap)
+            if (ObterSpriteNormal(botaoIniciar) != null)
             {
                 Image img = botaoIniciar.GetComponent<Image>();
                 if (img != null)
@@ -739,15 +790,18 @@ public class TelaSelecaoArena : MonoBehaviour
 
     public void EscolherArena1()
     {
-        arenaSelecionada = 1;
-        LimparAviso();
-        AtualizarDestaquesArena();
-        AtualizarFocoVisualTeclado();
+        EscolherArena(1);
     }
 
     public void EscolherArena2()
     {
-        arenaSelecionada = 2;
+        EscolherArena(2);
+    }
+
+    void EscolherArena(int numero)
+    {
+        arenaSelecionada = numero;
+        indiceArena = numero - 1;
         LimparAviso();
         AtualizarDestaquesArena();
         AtualizarFocoVisualTeclado();
@@ -755,25 +809,42 @@ public class TelaSelecaoArena : MonoBehaviour
 
     public void ArenaAleatoria()
     {
-        if (!sorteando)
-            StartCoroutine(SorteioAnimado());
+        if (sorteando)
+            return;
+
+        // A seleção acontece no instante do clique. A animação abaixo é apenas
+        // visual e não pode deixar a arena sem valor selecionado.
+        arenaSelecionada = Random.Range(1, 5);
+        indiceArena = arenaSelecionada - 1;
+        grupoAtual = 1;
+        LimparAviso();
+        AtualizarDestaquesArena();
+        AtualizarFocoVisualTeclado();
+
+        StartCoroutine(SorteioAnimado(arenaSelecionada));
     }
 
-    IEnumerator SorteioAnimado()
+    IEnumerator SorteioAnimado(int arenaFinal)
     {
         sorteando = true;
-        float tempo = 0.1f;
+        float tempo = 0.15f;
 
         for (int i = 0; i < 10; i++)
         {
-            int arenaTemp = Random.Range(1, 3);
+            // Alterna entre as quatro arenas para o sorteio ficar visualmente
+            // claro até chegar ao resultado final.
+            int arenaTemp = i % 4 + 1;
             MostrarDestaqueArena(arenaTemp);
-            yield return new WaitForSeconds(tempo);
+            // A tela pode estar com o tempo do jogo pausado; a animação do
+            // menu precisa continuar e liberar a navegação depois dela.
+            yield return new WaitForSecondsRealtime(tempo);
             tempo += 0.05f;
         }
 
-        arenaSelecionada = Random.Range(1, 3);
-        indiceArena = arenaSelecionada == 1 ? 0 : 2;
+        // Mantém o resultado definido no começo do clique; a animação não
+        // pode trocar a arena depois que ela já foi escolhida.
+        arenaSelecionada = arenaFinal;
+        indiceArena = arenaSelecionada - 1;
         grupoAtual = 1;
 
         AtualizarDestaquesArena();
@@ -789,8 +860,10 @@ public class TelaSelecaoArena : MonoBehaviour
 
     void MostrarDestaqueArena(int arena)
     {
-        SetDestaqueArena1(arena == 1 ? corDestaqueVisivel : corDestaqueInvisivel);
-        SetDestaqueArena2(arena == 2 ? corDestaqueVisivel : corDestaqueInvisivel);
+        for (int i = 0; i < destaquesCartoesArena.Length; i++)
+            if (destaquesCartoesArena[i] != null)
+                destaquesCartoesArena[i].color = arenaSelecionada == i + 1 || arena == i + 1
+                    ? corDestaqueVisivel : corDestaqueInvisivel;
     }
 
     void SetDestaqueArena1(Color cor)
@@ -823,15 +896,11 @@ public class TelaSelecaoArena : MonoBehaviour
         else SetDestaqueArena2(corDestaqueInvisivel);
     }
 
-    void RestaurarAleatorio()
-    {
-        SetDestaqueAleatorio(corDestaqueInvisivel);
-    }
-
     void ResetarDestaquesArena()
     {
-        SetDestaqueArena1(corDestaqueInvisivel);
-        SetDestaqueArena2(corDestaqueInvisivel);
+        for (int i = 0; i < destaquesCartoesArena.Length; i++)
+            if (destaquesCartoesArena[i] != null)
+                destaquesCartoesArena[i].color = corDestaqueInvisivel;
         SetDestaqueAleatorio(corDestaqueInvisivel);
     }
 
@@ -1000,7 +1069,7 @@ public class TelaSelecaoArena : MonoBehaviour
         if (img == null) return;
 
         // Usa Sprite Swap se configurado, senão aplica cor como fallback
-        if (botao.transition == Selectable.Transition.SpriteSwap)
+        if (ObterSpriteNormal(botao) != null)
         {
             SpriteState ss = botao.spriteState;
             bool ehHover      = cor == corHover;
@@ -1056,31 +1125,6 @@ public class TelaSelecaoArena : MonoBehaviour
         return false;
     }
 
-    void RestaurarCorBotao(Button botao, int grupo, int indice)
-    {
-        if (botao == null) return;
-
-        if (EstaSelecionado(grupo, indice))
-        {
-            DefinirCorBotao(botao, corSelecionado);
-            return;
-        }
-
-        if (grupo == 1)
-        {
-            if (indice == 0) DefinirCorBotao(botao, corOriginalRound1);
-            if (indice == 1) DefinirCorBotao(botao, corOriginalRound3);
-            if (indice == 2) DefinirCorBotao(botao, corOriginalRound5);
-        }
-        else if (grupo == 2)
-        {
-            if (indice == 0) DefinirCorBotao(botao, corOriginalTempo30);
-            if (indice == 1) DefinirCorBotao(botao, corOriginalTempo60);
-            if (indice == 2) DefinirCorBotao(botao, corOriginalTempo90);
-            if (indice == 3) DefinirCorBotao(botao, corOriginalTempoInfinito);
-        }
-    }
-
     public void TentarIniciarLuta()
     {
         if (arenaSelecionada == -1)
@@ -1131,6 +1175,8 @@ public class TelaSelecaoArena : MonoBehaviour
 
         if (arenaSelecionada == 1) SceneManager.LoadScene("cena1");
         if (arenaSelecionada == 2) SceneManager.LoadScene("cena2");
+        if (arenaSelecionada == 3) SceneManager.LoadScene("cenaCorredor");
+        if (arenaSelecionada == 4) SceneManager.LoadScene("cenaPatio");
     }
 
     public void Voltar()
