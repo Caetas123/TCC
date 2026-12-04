@@ -233,6 +233,8 @@ public class GameManagerLuta : MonoBehaviour
         AtualizarUI();
         AtualizarTextoRound();
         AtualizarTextoTempo();
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.IniciarMusicaCombate();
         AtualizarPlacar();
         MostrarControlesTemporariamente();
     }
@@ -242,6 +244,8 @@ public class GameManagerLuta : MonoBehaviour
         string labelP1 = LanguageManager.Instance != null
             ? LanguageManager.Instance.GetText("PLAYER1")
             : "Player 1";
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PararMusicaCombate();
         string labelP2 = LanguageManager.Instance != null
             ? LanguageManager.Instance.GetText("PLAYER2")
             : "Player 2";

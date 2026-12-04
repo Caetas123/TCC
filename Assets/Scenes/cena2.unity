@@ -2228,6 +2228,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 896db871ed7d14a45bed585ac4c6c6db, type: 3}
+  musicasCombate:
+  - {fileID: 8300000, guid: 6926f6feea1371844be73d3f79130125, type: 3}
+  - {fileID: 8300000, guid: ec55569f463083044968c71a43e79a0c, type: 3}
+  musicaMenuPause: {fileID: 8300000, guid: 86076daedaadd5f41b1746542ad61e34, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   volumeGeral: {fileID: 1202624846}
@@ -6102,6 +6106,7 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1267899224}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  musicaMenuPause: {fileID: 8300000, guid: 86076daedaadd5f41b1746542ad61e34, type: 3}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
