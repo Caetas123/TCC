@@ -22,6 +22,11 @@ public class TelaSelecaoPlayer : MonoBehaviour
     public Sprite[] rostosPlayer1;
     public Sprite[] corposPlayer1;
     public string[] nomesPlayer1;
+
+    [Header("Informações dos personagens")]
+    [Tooltip("Dados completos usados pelo modal de informações da seleção.")]
+    public DadosPersonagem[] dadosPersonagens;
+
     public Button[] botoesPlayer1;
     public Image[] rostosSlotsP1;
     public Image[] destaquesP1;
@@ -98,16 +103,16 @@ public class TelaSelecaoPlayer : MonoBehaviour
     [Header("Random")]
     public Sprite spriteRandom;
 
+    [Header("Layout refatorado")]
+    [Tooltip("Cria a nova seleção em um bloco próprio da hierarquia, mantendo o modal de informações separado.")]
+    public bool usarLayoutRefatorado = true;
+    [SerializeField] private TelaSelecaoPlayerLayout layoutRefatorado;
+
     [Header("Personagem Aleatório")]
     public Button botaoRandomP1;
     public Button botaoRandomP2;
     public Image destaqueRandomP1;
     public Image destaqueRandomP2;
-    public float tempoInicialRoleta = 0.05f;
-    public int ciclosRoleta = 18;
-
-    private bool sorteandoP1 = false;
-    private bool sorteandoP2 = false;
 
     // A borda usa a cor normal dela (branco) — só a OPACIDADE muda entre foco e
     // selecionado, sem tingir a cor. O amarelo (corHoverBotao) continua só nos botões
@@ -121,6 +126,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
     private int indiceSelecionadoP2 = -1;
     private int focoP1 = 0;
     private int focoP2 = 0;
+    private bool mouseSobrePersonagemP1;
+    private bool mouseSobrePersonagemP2;
     private int grupoAtual = 1;
     private int focoInferior = 1;
     private bool mouseSobreBotaoInferior = false; // só cosmético — nunca usado pra lógica de teclado
@@ -174,6 +181,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
     private int indiceIAConfigAberta = -1;
     private GameObject focoRetornoIA;
     private EstadoTela estadoAtual = EstadoTela.SelecionandoPersonagens;
+    private PainelInfoPersonagem painelInfoPersonagem;
 
     // Desliga o "Transition" nativo (ColorTint/SpriteSwap) de um Button, sem mexer em
     // mais nada configurado no Inspector (sprites, cores originais, onClick, etc.) —
@@ -230,6 +238,21 @@ public class TelaSelecaoPlayer : MonoBehaviour
         ConfigurarBotoesP2();
         ConfigurarInteratividadePorModo();
         ConfigurarBotoesAuxiliares();
+
+        painelInfoPersonagem = GetComponent<PainelInfoPersonagem>();
+        if (painelInfoPersonagem == null)
+            painelInfoPersonagem = gameObject.AddComponent<PainelInfoPersonagem>();
+        painelInfoPersonagem.Inicializar(this, dadosPersonagens, painelAviso != null ? painelAviso.GetComponent<Image>() : null);
+
+        if (usarLayoutRefatorado)
+        {
+            if (layoutRefatorado == null)
+                layoutRefatorado = GetComponent<TelaSelecaoPlayerLayout>();
+            if (layoutRefatorado == null)
+                layoutRefatorado = gameObject.AddComponent<TelaSelecaoPlayerLayout>();
+
+            layoutRefatorado.Inicializar(this);
+        }
 
         // A Unity tem seu próprio sistema de "Selected/Highlighted" (cor configurada no
         // Inspector de cada Button), que reage sozinho quando o EventSystem marca um
@@ -340,6 +363,79 @@ public class TelaSelecaoPlayer : MonoBehaviour
         LanguageManager.OnLanguageChanged -= AtualizarTextosIdioma;
     }
 
+    public DadosPersonagem ObterDadosPersonagem(int indice)
+    {
+        if (dadosPersonagens == null || indice < 0 || indice >= dadosPersonagens.Length)
+            return null;
+
+        return dadosPersonagens[indice];
+    }
+
+    public int ObterIndiceParaInfo(int lado)
+    {
+        if (lado == 1)
+        {
+            // Enquanto o mouse estiver sobre um slot, o INFO acompanha esse
+            // slot. Isso evita usar o foco antigo de outro ponto da grade.
+            if (mouseSobrePersonagemP1)
+            {
+                if (focoP1 < 0 || EhSlotRandomP1(focoP1))
+                    return -1;
+                return ObterDadosPersonagem(focoP1) != null ? focoP1 : -1;
+            }
+
+            if (indiceSelecionadoP1 >= 0 && !EhSlotRandomP1(indiceSelecionadoP1))
+                return ObterDadosPersonagem(indiceSelecionadoP1) != null ? indiceSelecionadoP1 : -1;
+
+            if (focoP1 >= 0 && !EhSlotRandomP1(focoP1))
+                return ObterDadosPersonagem(focoP1) != null ? focoP1 : -1;
+        }
+        else
+        {
+            if (mouseSobrePersonagemP2)
+            {
+                if (focoP2 < 0 || EhSlotRandomP2(focoP2))
+                    return -1;
+                return ObterDadosPersonagem(focoP2) != null ? focoP2 : -1;
+            }
+
+            if (indiceSelecionadoP2 >= 0 && !EhSlotRandomP2(indiceSelecionadoP2))
+                return ObterDadosPersonagem(indiceSelecionadoP2) != null ? indiceSelecionadoP2 : -1;
+
+            if (focoP2 >= 0 && !EhSlotRandomP2(focoP2))
+                return ObterDadosPersonagem(focoP2) != null ? focoP2 : -1;
+        }
+
+        return -1;
+    }
+
+    public bool TeclaDeAtaqueFoiPressionada()
+    {
+        return UIInputUtility.WasPlayerConfirmPressed();
+    }
+
+    void AbrirInfoDoJogador(int lado)
+    {
+        if (painelInfoPersonagem == null)
+            return;
+
+        painelInfoPersonagem.AbrirParaLado(lado);
+    }
+
+    public void RestaurarFocoAposModal()
+    {
+        mouseSobrePersonagemP1 = false;
+        mouseSobrePersonagemP2 = false;
+
+        if (indiceSelecionadoP1 >= 0 && !EhSlotRandomP1(indiceSelecionadoP1))
+            focoP1 = indiceSelecionadoP1;
+        if (indiceSelecionadoP2 >= 0 && !EhSlotRandomP2(indiceSelecionadoP2))
+            focoP2 = indiceSelecionadoP2;
+
+        AtualizarFocoVisualP1();
+        AtualizarFocoVisualP2();
+    }
+
     // Chave: helper local que nunca falha independente do LanguageManager
     string Traduzir(string chave, string fallbackPT)
     {
@@ -351,6 +447,11 @@ public class TelaSelecaoPlayer : MonoBehaviour
     // Chamado quando idioma muda — re-renderiza o preview ativo
     void AtualizarTextosIdioma()
     {
+        // Atualiza também as opções que já foram reparentadas para os cartões
+        // da tela refatorada, mantendo PT/EN sincronizados com a configuração.
+        PrepararDropdownIAPublicamente(1);
+        PrepararDropdownIAPublicamente(2);
+
         // Re-exibe preview P1 se estiver mostrando algo
         if (nomePlayer1 != null && !string.IsNullOrEmpty(nomePlayer1.text))
         {
@@ -368,15 +469,36 @@ public class TelaSelecaoPlayer : MonoBehaviour
 
     void Update()
     {
-        // A transição para outra cena é global, mas o sorteio não: cada jogador
-        // precisa continuar podendo navegar enquanto o outro está na roleta.
+        // A transição para outra cena é global. O sorteio é instantâneo e não
+        // cria uma etapa de animação que bloqueie a navegação.
         if (estadoAtual == EstadoTela.Transicao)
+            return;
+
+        if (painelInfoPersonagem != null && painelInfoPersonagem.EstaAberto)
             return;
 
         if (PainelConfiguracaoIAAberto())
         {
             estadoAtual = EstadoTela.ConfiguracaoIA;
             TratarAtalhosPainelIA();
+            return;
+        }
+
+        bool possuiNavegacaoNova = usarLayoutRefatorado &&
+            GetComponentInChildren<SelecaoPlayerNavigation>(true) != null;
+
+        // A tela nova tem duas rotas independentes. A confirmação dos controles
+        // é tratada pelo navegador próprio para não clicar no outro jogador.
+        if (possuiNavegacaoNova)
+            return;
+
+        // Na tela antiga, Enter continua sendo a confirmação do fluxo original.
+        if (usarLayoutRefatorado && UIInputUtility.WasSubmitPressed())
+        {
+            if (PodeIniciarPublicamente())
+                IniciarJogo();
+            else
+                MostrarAviso(Traduzir("AVISO_SELECIONE_AMBOS", "Selecione um personagem para cada jogador antes de iniciar!"));
             return;
         }
 
@@ -454,8 +576,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
             lastClickTimeP1 = new float[n];
             for (int i = 0; i < n; i++)
             {
-                estilosP1[i] = EstiloIA.Equilibrado;
-                dificuldadesP1[i] = DificuldadeIA.Medio;
+                estilosP1[i] = (EstiloIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P1_Estilo_" + i, 1), 0, 2);
+                dificuldadesP1[i] = (DificuldadeIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P1_Dificuldade_" + i, 0), 0, 2);
                 lastClickTimeP1[i] = -10f;
             }
         }
@@ -468,8 +590,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
             lastClickTimeP2 = new float[n];
             for (int i = 0; i < n; i++)
             {
-                estilosP2[i] = EstiloIA.Equilibrado;
-                dificuldadesP2[i] = DificuldadeIA.Medio;
+                estilosP2[i] = (EstiloIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P2_Estilo_" + i, 1), 0, 2);
+                dificuldadesP2[i] = (DificuldadeIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P2_Dificuldade_" + i, 0), 0, 2);
                 lastClickTimeP2[i] = -10f;
             }
         }
@@ -596,6 +718,16 @@ public class TelaSelecaoPlayer : MonoBehaviour
             PintarFocoOuHover(btnFechar, spriteFocoFecharIA, spriteHoverFecharIA, normalFechar);
         else
             SetSpriteBotao(btnFechar, normalFechar);
+
+        // Dropdown em foco de teclado usa a borda amarela, enquanto o hover
+        // do mouse continua usando o SpriteState normal do botão.
+        TMP_Dropdown dropEstilo = ladoIAConfigAberta == 1 ? dropdownEstiloIAP1 : dropdownEstiloIAP2;
+        TMP_Dropdown dropDificuldade = ladoIAConfigAberta == 1 ? dropdownDificuldadeIAP1 : dropdownDificuldadeIAP2;
+        if (layoutRefatorado != null)
+        {
+            layoutRefatorado.DefinirFocoDropdown(dropEstilo, focoIAPanel == 0);
+            layoutRefatorado.DefinirFocoDropdown(dropDificuldade, focoIAPanel == 1);
+        }
     }
 
     void CarregarTeclas()
@@ -694,27 +826,15 @@ public class TelaSelecaoPlayer : MonoBehaviour
         }
     }
 
-    bool PermiteControleHumanoP1()
-    {
-        return modoJogo == "PVP" || modoJogo == "PVC";
-    }
-
-    bool PermiteControleHumanoP2()
-    {
-        return modoJogo == "PVP";
-    }
-
     bool PermiteSelecaoP1()
     {
         if (PainelConfiguracaoIAAberto()) return false;
-        if (sorteandoP1) return false;
         return modoJogo == "PVP" || modoJogo == "PVC" || modoJogo == "CVC";
     }
 
     bool PermiteSelecaoP2()
     {
         if (PainelConfiguracaoIAAberto()) return false;
-        if (sorteandoP2) return false;
         return modoJogo == "PVP" || modoJogo == "PVC" || modoJogo == "CVC";
     }
 
@@ -728,6 +848,204 @@ public class TelaSelecaoPlayer : MonoBehaviour
         return modoJogo == "PVC" || modoJogo == "CVC";
     }
 
+    public int ObterIndiceSelecionadoPublicamente(int lado)
+    {
+        return lado == 1 ? indiceSelecionadoP1 : indiceSelecionadoP2;
+    }
+
+    public bool UsaIAPublicamente(int lado)
+    {
+        return lado == 1 ? UsaIAP1() : UsaIAP2();
+    }
+
+    public bool PermiteSelecaoPublicamente(int lado)
+    {
+        return lado == 1 ? PermiteSelecaoP1() : PermiteSelecaoP2();
+    }
+
+    public string ObterNomeSelecionadoPublicamente(int lado)
+    {
+        int indice = ObterIndiceSelecionadoPublicamente(lado);
+        string[] nomes = lado == 1 ? nomesPlayer1 : nomesPlayer2;
+        return indice >= 0 && nomes != null && indice < nomes.Length ? nomes[indice] : "—";
+    }
+
+    public Sprite ObterCorpoSelecionadoPublicamente(int lado)
+    {
+        int indice = ObterIndiceSelecionadoPublicamente(lado);
+        Sprite[] corpos = lado == 1 ? corposPlayer1 : corposPlayer2;
+        if (indice < 0 || corpos == null || indice >= corpos.Length)
+            return null;
+        return corpos[indice];
+    }
+
+    public Sprite ObterRostoPersonagemPublicamente(int lado, int indice)
+    {
+        Sprite[] rostos = lado == 1 ? rostosPlayer1 : rostosPlayer2;
+        return rostos != null && indice >= 0 && indice < rostos.Length ? rostos[indice] : null;
+    }
+
+    public int QuantidadePersonagensPublicamente()
+    {
+        int total = Mathf.Max(corposPlayer1 != null ? corposPlayer1.Length : 0,
+                              corposPlayer2 != null ? corposPlayer2.Length : 0);
+        int validos = 0;
+        for (int i = 0; i < total; i++)
+        {
+            bool validoP1 = corposPlayer1 != null && i < corposPlayer1.Length && corposPlayer1[i] != null &&
+                             nomesPlayer1 != null && i < nomesPlayer1.Length && !string.IsNullOrEmpty(nomesPlayer1[i]);
+            bool validoP2 = corposPlayer2 != null && i < corposPlayer2.Length && corposPlayer2[i] != null &&
+                             nomesPlayer2 != null && i < nomesPlayer2.Length && !string.IsNullOrEmpty(nomesPlayer2[i]);
+            if (validoP1 || validoP2) validos++;
+        }
+        return validos;
+    }
+
+    public bool PersonagemValidoPublicamente(int indice)
+    {
+        bool validoP1 = corposPlayer1 != null && indice >= 0 && indice < corposPlayer1.Length && corposPlayer1[indice] != null &&
+                         nomesPlayer1 != null && indice < nomesPlayer1.Length && !string.IsNullOrEmpty(nomesPlayer1[indice]);
+        bool validoP2 = corposPlayer2 != null && indice >= 0 && indice < corposPlayer2.Length && corposPlayer2[indice] != null &&
+                         nomesPlayer2 != null && indice < nomesPlayer2.Length && !string.IsNullOrEmpty(nomesPlayer2[indice]);
+        return validoP1 || validoP2;
+    }
+
+    public string ObterNomePersonagemPublicamente(int indice)
+    {
+        if (nomesPlayer1 != null && indice >= 0 && indice < nomesPlayer1.Length && !string.IsNullOrEmpty(nomesPlayer1[indice]))
+            return nomesPlayer1[indice];
+        if (nomesPlayer2 != null && indice >= 0 && indice < nomesPlayer2.Length && !string.IsNullOrEmpty(nomesPlayer2[indice]))
+            return nomesPlayer2[indice];
+        return "—";
+    }
+
+    public Sprite ObterCorpoPersonagemPublicamente(int indice)
+    {
+        if (corposPlayer1 != null && indice >= 0 && indice < corposPlayer1.Length && corposPlayer1[indice] != null)
+            return corposPlayer1[indice];
+        if (corposPlayer2 != null && indice >= 0 && indice < corposPlayer2.Length)
+            return corposPlayer2[indice];
+        return null;
+    }
+
+    public void SelecionarPersonagemPublicamente(int lado, int indice)
+    {
+        if (lado == 1) SelecionarPersonagemP1(indice);
+        else SelecionarPersonagemP2(indice);
+    }
+
+    public void AbrirInfoPublicamente(int lado)
+    {
+        AbrirInfoDoJogador(lado);
+    }
+
+    public void AbrirConfiguracaoIAPublicamente(int lado)
+    {
+        int indice = ObterIndiceSelecionadoPublicamente(lado);
+        if (indice >= 0 && UsaIAPublicamente(lado))
+            AbrirConfiguracaoIA(lado, indice);
+    }
+
+    public TMP_Dropdown ObterDropdownEstiloPublicamente(int lado)
+    {
+        return lado == 1 ? dropdownEstiloIAP1 : dropdownEstiloIAP2;
+    }
+
+    public TMP_Dropdown ObterDropdownDificuldadePublicamente(int lado)
+    {
+        return lado == 1 ? dropdownDificuldadeIAP1 : dropdownDificuldadeIAP2;
+    }
+
+    public void PrepararDropdownIAPublicamente(int lado)
+    {
+        TMP_Dropdown estilo = ObterDropdownEstiloPublicamente(lado);
+        TMP_Dropdown dificuldade = ObterDropdownDificuldadePublicamente(lado);
+        if (estilo == null || dificuldade == null)
+            return;
+
+        estilo.ClearOptions();
+        estilo.AddOptions(new List<string>
+        {
+            Traduzir("IA_ESTILO_AGRESSIVO", "Agressivo"),
+            Traduzir("IA_ESTILO_EQUILIBRADO", "Equilibrado"),
+            Traduzir("IA_ESTILO_DEFENSIVO", "Defensivo")
+        });
+        dificuldade.ClearOptions();
+        dificuldade.AddOptions(new List<string>
+        {
+            Traduzir("IA_DIFIC_FACIL", "Fácil"),
+            Traduzir("IA_DIFIC_MEDIO", "Médio"),
+            Traduzir("IA_DIFIC_DIFICIL", "Difícil")
+        });
+
+        int indice = ObterIndiceSelecionadoPublicamente(lado);
+        if (lado == 1 && estilosP1 != null && indice >= 0 && indice < estilosP1.Length)
+        {
+            estilo.SetValueWithoutNotify((int)estilosP1[indice]);
+            dificuldade.SetValueWithoutNotify((int)dificuldadesP1[indice]);
+        }
+        else if (lado == 2 && estilosP2 != null && indice >= 0 && indice < estilosP2.Length)
+        {
+            estilo.SetValueWithoutNotify((int)estilosP2[indice]);
+            dificuldade.SetValueWithoutNotify((int)dificuldadesP2[indice]);
+        }
+
+        estilo.RefreshShownValue();
+        dificuldade.RefreshShownValue();
+    }
+
+    public bool ConfiguracaoIAEstaAbertaPublicamente()
+    {
+        return PainelConfiguracaoIAAberto();
+    }
+
+    public void MoverDropdownAbertoPublicamente(TMP_Dropdown dropdown, int direcao)
+    {
+        MudarValorEMostrarLista(dropdown, direcao);
+    }
+
+    public void SalvarConfiguracaoIAPublicamente(int lado, int estilo, int dificuldade)
+    {
+        int indice = ObterIndiceSelecionadoPublicamente(lado);
+        if (indice < 0)
+            return;
+
+        estilo = Mathf.Clamp(estilo, 0, 2);
+        dificuldade = Mathf.Clamp(dificuldade, 0, 2);
+
+        if (lado == 1 && estilosP1 != null && indice < estilosP1.Length)
+        {
+            estilosP1[indice] = (EstiloIA)estilo;
+            dificuldadesP1[indice] = (DificuldadeIA)dificuldade;
+            PlayerPrefs.SetInt($"IA_P1_Estilo_{indice}", estilo);
+            PlayerPrefs.SetInt($"IA_P1_Dificuldade_{indice}", dificuldade);
+        }
+        else if (lado == 2 && estilosP2 != null && indice < estilosP2.Length)
+        {
+            estilosP2[indice] = (EstiloIA)estilo;
+            dificuldadesP2[indice] = (DificuldadeIA)dificuldade;
+            PlayerPrefs.SetInt($"IA_P2_Estilo_{indice}", estilo);
+            PlayerPrefs.SetInt($"IA_P2_Dificuldade_{indice}", dificuldade);
+        }
+
+        PlayerPrefs.Save();
+    }
+
+    public bool PodeIniciarPublicamente()
+    {
+        return indiceSelecionadoP1 >= 0 && indiceSelecionadoP2 >= 0;
+    }
+
+    public void ConfirmarInicioPublicamente()
+    {
+        IniciarJogo();
+    }
+
+    public void VoltarPublicamente()
+    {
+        Voltar();
+    }
+
     bool TratarNavegacaoGrupos()
     {
         // Esc volta para tela anterior em qualquer situação
@@ -739,22 +1057,22 @@ public class TelaSelecaoPlayer : MonoBehaviour
 
         // Detecção "por borda" de cima/baixo — NÃO usa UIInputUtility.WasNavigateUpPressed()
         // direto aqui porque ele também checa o eixo "Vertical" de forma contínua
-        // (Input.GetAxisRaw > 0.5), e W/S/setas alimentam esse eixo por padrão. Isso fazia
+        // (eixo contínuo > 0.5), e W/S/setas alimentam esse eixo por padrão. Isso fazia
         // segurar a tecla (mesmo que por uma fração de segundo) manter a condição "true"
         // por vários frames seguidos, processando várias transições de grupo em sequência
         // (ex: 2->1->0 quase no mesmo instante) — dava a impressão de "pular" direto de
         // Iniciar pro Voltar, sem passar visivelmente pelos personagens.
-        float eixoVertical = Input.GetAxisRaw("Vertical");
+        float eixoVertical = UIInputUtility.ReadNavigationAxis().y;
         bool eixoAcimaAgora = eixoVertical > 0.5f;
         bool eixoAbaixoAgora = eixoVertical < -0.5f;
 
-        bool cimaGlobal = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow)
-            || Input.GetKeyDown(teclaCimaP1)
-            || Input.GetKeyDown(teclaCimaP2)
+        bool cimaGlobal = UIInputUtility.WasKeyPressed(KeyCode.W) || UIInputUtility.WasKeyPressed(KeyCode.UpArrow)
+            || UIInputUtility.WasKeyPressed(teclaCimaP1)
+            || UIInputUtility.WasKeyPressed(teclaCimaP2)
             || (eixoAcimaAgora && !eixoVerticalCimaSegurando);
-        bool baixoGlobal = Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow)
-            || Input.GetKeyDown(teclaBaixoP1)
-            || Input.GetKeyDown(teclaBaixoP2)
+        bool baixoGlobal = UIInputUtility.WasKeyPressed(KeyCode.S) || UIInputUtility.WasKeyPressed(KeyCode.DownArrow)
+            || UIInputUtility.WasKeyPressed(teclaBaixoP1)
+            || UIInputUtility.WasKeyPressed(teclaBaixoP2)
             || (eixoAbaixoAgora && !eixoVerticalBaixoSegurando);
 
         eixoVerticalCimaSegurando = eixoAcimaAgora;
@@ -790,7 +1108,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (grupoAtual == 2)
             {
                 grupoAtual = 1;
-                ultimoLadoAtivo = Input.GetKeyDown(teclaCimaP2) ? 2 : 1;
+                ultimoLadoAtivo = UIInputUtility.WasKeyPressed(teclaCimaP2) ? 2 : 1;
                 AtualizarFocoGrupo();
                 AtualizarFocoVisualP1();
                 SincronizarHoverTeclado();
@@ -800,7 +1118,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (grupoAtual == 1)
             {
                 grupoAtual = 0;
-                ultimoLadoAtivo = Input.GetKeyDown(teclaCimaP2) ? 2 : 1;
+                ultimoLadoAtivo = UIInputUtility.WasKeyPressed(teclaCimaP2) ? 2 : 1;
                 AtualizarFocoGrupoVoltar();
                 SincronizarHoverTeclado();
                 return true;
@@ -815,7 +1133,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (grupoAtual == 0)
             {
                 grupoAtual = 1;
-                ultimoLadoAtivo = Input.GetKeyDown(teclaBaixoP2) ? 2 : 1;
+                ultimoLadoAtivo = UIInputUtility.WasKeyPressed(teclaBaixoP2) ? 2 : 1;
                 AtualizarFocoGrupo();
                 AtualizarFocoVisualP1();
                 SincronizarHoverTeclado();
@@ -825,7 +1143,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (grupoAtual == 1)
             {
                 grupoAtual = 2;
-                ultimoLadoAtivo = Input.GetKeyDown(teclaBaixoP2) ? 2 : 1;
+                ultimoLadoAtivo = UIInputUtility.WasKeyPressed(teclaBaixoP2) ? 2 : 1;
                 focoInferior = 1;
                 AtualizarFocoGrupo();
                 AtualizarFocoInferior();
@@ -905,8 +1223,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
         // Salvar/Fechar estando com foco no dropdown (era isso que fechava o painel sem
         // lógica nenhuma antes).
         bool enterGlobalPressionado = UIInputUtility.WasSubmitPressed();
-        bool teclaJogadorPressionada = (ladoIAConfigAberta == 1 && Input.GetKeyDown(teclaConfirmarP1))
-            || (ladoIAConfigAberta == 2 && Input.GetKeyDown(teclaConfirmarP2));
+        bool teclaJogadorPressionada = (ladoIAConfigAberta == 1 && UIInputUtility.WasKeyPressed(teclaConfirmarP1))
+            || (ladoIAConfigAberta == 2 && UIInputUtility.WasKeyPressed(teclaConfirmarP2));
         bool confirmarPressionado = enterGlobalPressionado || teclaJogadorPressionada;
 
         if (confirmarPressionado)
@@ -924,6 +1242,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
                         // 2º toque: confirma o valor atual e fecha a lista — vale tanto pro
                         // Enter global quanto pra tecla de ataque do player.
                         dropFocado.Hide();
+                        UIFocusUtility.Select(dropFocado.gameObject);
                     }
                     else if (teclaJogadorPressionada)
                     {
@@ -951,17 +1270,17 @@ public class TelaSelecaoPlayer : MonoBehaviour
             TMP_Dropdown dropAtivoP1 = focoIAPanel == 0 ? dropdownEstiloIAP1 : (focoIAPanel == 1 ? dropdownDificuldadeIAP1 : null);
             bool listaAbertaP1 = dropAtivoP1 != null && dropAtivoP1.IsExpanded;
 
-            if (listaAbertaP1 && Input.GetKeyDown(teclaCimaP1))
+            if (listaAbertaP1 && UIInputUtility.WasKeyPressed(teclaCimaP1))
                 MudarValorEMostrarLista(dropAtivoP1, -1);
-            else if (listaAbertaP1 && Input.GetKeyDown(teclaBaixoP1))
+            else if (listaAbertaP1 && UIInputUtility.WasKeyPressed(teclaBaixoP1))
                 MudarValorEMostrarLista(dropAtivoP1, 1);
-            else if (Input.GetKeyDown(teclaCimaP1))
+            else if (UIInputUtility.WasKeyPressed(teclaCimaP1))
                 NavegarPainelIA(-1);
-            else if (Input.GetKeyDown(teclaBaixoP1))
+            else if (UIInputUtility.WasKeyPressed(teclaBaixoP1))
                 NavegarPainelIA(1);
-            else if (Input.GetKeyDown(teclaEsquerdaP1))
+            else if (UIInputUtility.WasKeyPressed(teclaEsquerdaP1))
                 AlterarValorDropdownFocado(-1);
-            else if (Input.GetKeyDown(teclaDireitaP1))
+            else if (UIInputUtility.WasKeyPressed(teclaDireitaP1))
                 AlterarValorDropdownFocado(1);
         }
         // Painel do P2: teclas do P2 navegam e confirmam
@@ -970,17 +1289,17 @@ public class TelaSelecaoPlayer : MonoBehaviour
             TMP_Dropdown dropAtivoP2 = focoIAPanel == 0 ? dropdownEstiloIAP2 : (focoIAPanel == 1 ? dropdownDificuldadeIAP2 : null);
             bool listaAbertaP2 = dropAtivoP2 != null && dropAtivoP2.IsExpanded;
 
-            if (listaAbertaP2 && Input.GetKeyDown(teclaCimaP2))
+            if (listaAbertaP2 && UIInputUtility.WasKeyPressed(teclaCimaP2))
                 MudarValorEMostrarLista(dropAtivoP2, -1);
-            else if (listaAbertaP2 && Input.GetKeyDown(teclaBaixoP2))
+            else if (listaAbertaP2 && UIInputUtility.WasKeyPressed(teclaBaixoP2))
                 MudarValorEMostrarLista(dropAtivoP2, 1);
-            else if (Input.GetKeyDown(teclaCimaP2))
+            else if (UIInputUtility.WasKeyPressed(teclaCimaP2))
                 NavegarPainelIA(-1);
-            else if (Input.GetKeyDown(teclaBaixoP2))
+            else if (UIInputUtility.WasKeyPressed(teclaBaixoP2))
                 NavegarPainelIA(1);
-            else if (Input.GetKeyDown(teclaEsquerdaP2))
+            else if (UIInputUtility.WasKeyPressed(teclaEsquerdaP2))
                 AlterarValorDropdownFocado(-1);
-            else if (Input.GetKeyDown(teclaDireitaP2))
+            else if (UIInputUtility.WasKeyPressed(teclaDireitaP2))
                 AlterarValorDropdownFocado(1);
         }
     }
@@ -1007,16 +1326,13 @@ public class TelaSelecaoPlayer : MonoBehaviour
         }
     }
 
-    // Muda o valor do dropdown e reabre a lista suspensa em seguida, pra ela aparecer
-    // com o item certo marcado — se só mudássemos o value com a lista já aberta, o
-    // checkmark do item na lista ficaria desatualizado (a Unity só marca o item ativo
-    // no momento em que a lista é criada, não fica "ouvindo" mudanças de value depois).
+    // O TMP_Dropdown padrão recria a lista com o novo item selecionado. Isso
+    // também faz a rolagem acompanhar a opção ativa sem adaptador adicional.
     void MudarValorEMostrarLista(TMP_Dropdown drop, int direcao)
     {
         if (drop == null) return;
 
         drop.value = Mathf.Clamp(drop.value + direcao, 0, drop.options.Count - 1);
-
         drop.Hide();
         drop.Show();
     }
@@ -1091,29 +1407,14 @@ public class TelaSelecaoPlayer : MonoBehaviour
     /// <summary>
     /// Aplica cor no background do dropdown (componente Image do próprio dropdown).
     /// </summary>
-    void SetCorDropdown(TMP_Dropdown dropdown, Color cor)
-    {
-        if (dropdown == null) return;
-        Image img = dropdown.GetComponent<Image>();
-        if (img != null) img.color = cor;
-    }
-
-    void RestaurarCorOriginalBotaoIA(Button botao)
-    {
-        if (botao == null) return;
-        Image img = botao.GetComponent<Image>();
-        // Restaura a cor original guardada — usa branco como fallback seguro
-        if (img != null) img.color = Color.white;
-    }
-
     void TratarTecladoInferior()
     {
-        bool esquerdaP1 = Input.GetKeyDown(teclaEsquerdaP1);
-        bool esquerdaP2 = Input.GetKeyDown(teclaEsquerdaP2);
-        bool direitaP1 = Input.GetKeyDown(teclaDireitaP1);
-        bool direitaP2 = Input.GetKeyDown(teclaDireitaP2);
-        bool confirmarP1 = Input.GetKeyDown(teclaConfirmarP1);
-        bool confirmarP2 = Input.GetKeyDown(teclaConfirmarP2);
+        bool esquerdaP1 = UIInputUtility.WasKeyPressed(teclaEsquerdaP1);
+        bool esquerdaP2 = UIInputUtility.WasKeyPressed(teclaEsquerdaP2);
+        bool direitaP1 = UIInputUtility.WasKeyPressed(teclaDireitaP1);
+        bool direitaP2 = UIInputUtility.WasKeyPressed(teclaDireitaP2);
+        bool confirmarP1 = UIInputUtility.WasKeyPressed(teclaConfirmarP1);
+        bool confirmarP2 = UIInputUtility.WasKeyPressed(teclaConfirmarP2);
 
         // Esquerda/Direita no grupo inferior — só Start existe, então apenas muda ultimoLadoAtivo
         if (esquerdaP1 || direitaP1) { ultimoLadoAtivo = 1; return; }
@@ -1159,7 +1460,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         int total = ContarBotoesValidosP1();
         if (total == 0) return;
 
-        if (Input.GetKeyDown(teclaEsquerdaP1))
+        if (UIInputUtility.WasKeyPressed(teclaEsquerdaP1))
         {
             ultimoLadoAtivo = 1;
             focoP1 = ProximoIndiceValidoP1(focoP1, -1);
@@ -1167,7 +1468,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (indiceSelecionadoP1 < 0) PreviewPersonagemP1(focoP1);
             SincronizarHoverTeclado();
         }
-        else if (Input.GetKeyDown(teclaDireitaP1))
+        else if (UIInputUtility.WasKeyPressed(teclaDireitaP1))
         {
             ultimoLadoAtivo = 1;
             focoP1 = ProximoIndiceValidoP1(focoP1, 1);
@@ -1175,20 +1476,20 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (indiceSelecionadoP1 < 0) PreviewPersonagemP1(focoP1);
             SincronizarHoverTeclado();
         }
-        else if (Input.GetKeyDown(teclaDefenderP1))
+        else if (UIInputUtility.WasKeyPressed(teclaDefenderP1))
         {
             ultimoLadoAtivo = 1;
             if (indiceSelecionadoP1 >= 0)
                 DeselecionarPersonagemP1();
             SincronizarHoverTeclado();
         }
-        else if (Input.GetKeyDown(teclaConfirmarP1))
+        else if (UIInputUtility.WasKeyPressed(teclaConfirmarP1))
         {
             ultimoLadoAtivo = 1;
 
             if (EhSlotRandomP1(focoP1))
             {
-                StartCoroutine(RoletaPersonagemP1());
+                SortearPersonagemParaP1();
                 return;
             }
 
@@ -1196,6 +1497,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
             {
                 if (UsaIAP1())
                     AbrirConfiguracaoIA(1, focoP1);
+                else
+                    AbrirInfoDoJogador(1);
             }
             else
             {
@@ -1210,7 +1513,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         int total = ContarBotoesValidosP2();
         if (total == 0) return;
 
-        if (Input.GetKeyDown(teclaEsquerdaP2))
+        if (UIInputUtility.WasKeyPressed(teclaEsquerdaP2))
         {
             ultimoLadoAtivo = 2;
             focoP2 = ProximoIndiceValidoP2(focoP2, -1);
@@ -1218,7 +1521,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (indiceSelecionadoP2 < 0) PreviewPersonagemP2(focoP2);
             SincronizarHoverTeclado();
         }
-        else if (Input.GetKeyDown(teclaDireitaP2))
+        else if (UIInputUtility.WasKeyPressed(teclaDireitaP2))
         {
             ultimoLadoAtivo = 2;
             focoP2 = ProximoIndiceValidoP2(focoP2, 1);
@@ -1226,20 +1529,20 @@ public class TelaSelecaoPlayer : MonoBehaviour
             if (indiceSelecionadoP2 < 0) PreviewPersonagemP2(focoP2);
             SincronizarHoverTeclado();
         }
-        else if (Input.GetKeyDown(teclaDefenderP2))
+        else if (UIInputUtility.WasKeyPressed(teclaDefenderP2))
         {
             ultimoLadoAtivo = 2;
             if (indiceSelecionadoP2 >= 0)
                 DeselecionarPersonagemP2();
             SincronizarHoverTeclado();
         }
-        else if (Input.GetKeyDown(teclaConfirmarP2))
+        else if (UIInputUtility.WasKeyPressed(teclaConfirmarP2))
         {
             ultimoLadoAtivo = 2;
 
             if (EhSlotRandomP2(focoP2))
             {
-                StartCoroutine(RoletaPersonagemP2());
+                SortearPersonagemParaP2(indiceSelecionadoP1);
                 return;
             }
 
@@ -1247,6 +1550,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
             {
                 if (UsaIAP2())
                     AbrirConfiguracaoIA(2, focoP2);
+                else
+                    AbrirInfoDoJogador(2);
             }
             else
             {
@@ -1258,8 +1563,17 @@ public class TelaSelecaoPlayer : MonoBehaviour
 
     void ConfigurarBotoesP1()
     {
+        if (botoesPlayer1 == null)
+            return;
+
         for (int i = 0; i < botoesPlayer1.Length; i++)
         {
+            // A tela nova possui seus próprios slots persistidos na Hierarchy.
+            // Alguns slots antigos podem estar vazios na cena; eles não podem
+            // interromper a inicialização da seleção inteira.
+            if (botoesPlayer1[i] == null)
+                continue;
+
             int index = i;
             bool slotRandom = EhSlotRandomP1(index);
             bool personagemValido = index < corposPlayer1.Length && corposPlayer1[index] != null
@@ -1297,26 +1611,29 @@ public class TelaSelecaoPlayer : MonoBehaviour
 
                 if (EhSlotRandomP1(index))
                 {
-                    StartCoroutine(RoletaPersonagemP1());
+                    SortearPersonagemParaP1();
                     return;
                 }
 
                 if (indiceSelecionadoP1 == index)
                 {
-                    if (UsaIAP1())
+                    float now = Time.unscaledTime;
+                    bool cliqueDuplo = now - lastClickTimeP1[index] < doubleClickThreshold;
+                    lastClickTimeP1[index] = now;
+
+                    if (cliqueDuplo)
                     {
-                        float now = Time.time;
-                        if (now - lastClickTimeP1[index] < doubleClickThreshold)
+                        if (UsaIAP1())
                             AbrirConfiguracaoIA(1, index);
-                        lastClickTimeP1[index] = now;
+                        else
+                            AbrirInfoDoJogador(1);
                     }
-                    else
-                    {
-                        DeselecionarPersonagemP1();
-                    }
+                    // Mantém a seleção no primeiro clique para que o segundo
+                    // clique possa abrir o modal de informações.
                 }
                 else
                 {
+                    lastClickTimeP1[index] = Time.unscaledTime;
                     SelecionarPersonagemP1(index);
                 }
             });
@@ -1330,8 +1647,14 @@ public class TelaSelecaoPlayer : MonoBehaviour
 
     void ConfigurarBotoesP2()
     {
+        if (botoesPlayer2 == null)
+            return;
+
         for (int i = 0; i < botoesPlayer2.Length; i++)
         {
+            if (botoesPlayer2[i] == null)
+                continue;
+
             int index = i;
             bool slotRandom = EhSlotRandomP2(index);
             bool personagemValido = index < corposPlayer2.Length && corposPlayer2[index] != null
@@ -1369,26 +1692,29 @@ public class TelaSelecaoPlayer : MonoBehaviour
 
                 if (EhSlotRandomP2(index))
                 {
-                    StartCoroutine(RoletaPersonagemP2());
+                    SortearPersonagemParaP2(indiceSelecionadoP1);
                     return;
                 }
 
                 if (indiceSelecionadoP2 == index)
                 {
-                    if (UsaIAP2())
+                    float now = Time.unscaledTime;
+                    bool cliqueDuplo = now - lastClickTimeP2[index] < doubleClickThreshold;
+                    lastClickTimeP2[index] = now;
+
+                    if (cliqueDuplo)
                     {
-                        float now = Time.time;
-                        if (now - lastClickTimeP2[index] < doubleClickThreshold)
+                        if (UsaIAP2())
                             AbrirConfiguracaoIA(2, index);
-                        lastClickTimeP2[index] = now;
+                        else
+                            AbrirInfoDoJogador(2);
                     }
-                    else
-                    {
-                        DeselecionarPersonagemP2();
-                    }
+                    // Mantém a seleção no primeiro clique para que o segundo
+                    // clique possa abrir o modal de informações.
                 }
                 else
                 {
+                    lastClickTimeP2[index] = Time.unscaledTime;
                     SelecionarPersonagemP2(index);
                 }
             });
@@ -1405,6 +1731,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         if (!PermiteSelecaoP1())
             return;
 
+        mouseSobrePersonagemP1 = true;
         ultimoLadoAtivo = 1;
         focoP1 = index;
 
@@ -1435,6 +1762,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         if (!PermiteSelecaoP1())
             return;
 
+        mouseSobrePersonagemP1 = false;
         SetDestaqueP1(index, index == indiceSelecionadoP1 ? corDestaqueVisivel : corDestaqueInvisivel);
         RestaurarPreviewP1();
     }
@@ -1444,6 +1772,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         if (!PermiteSelecaoP2())
             return;
 
+        mouseSobrePersonagemP2 = true;
         ultimoLadoAtivo = 2;
         focoP2 = index;
 
@@ -1465,6 +1794,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         if (!PermiteSelecaoP2())
             return;
 
+        mouseSobrePersonagemP2 = false;
         SetDestaqueP2(index, index == indiceSelecionadoP2 ? corDestaqueVisivel : corDestaqueInvisivel);
         RestaurarPreviewP2();
     }
@@ -1715,122 +2045,21 @@ public class TelaSelecaoPlayer : MonoBehaviour
             && botoesPlayer2[index] == botaoRandomP2;
     }
 
-    IEnumerator RoletaPersonagemP1()
-    {
-        if (PainelConfiguracaoIAAberto()) yield break;
-        if (sorteandoP1) yield break;
-
-        List<int> validos = ObterIndicesValidosP1();
-        if (validos.Count == 0) yield break;
-
-        sorteandoP1 = true;
-        ultimoLadoAtivo = 1;
-
-        // Limpa o destaque do próprio botão Random — sem isso ele fica "preso"
-        // com a cor de hover depois que a roleta seleciona um personagem real
-        if (destaqueRandomP1 != null) destaqueRandomP1.color = corDestaqueInvisivel;
-
-        if (indiceSelecionadoP1 >= 0)
-        {
-            SetDestaqueP1(indiceSelecionadoP1, corDestaqueInvisivel);
-            SetEngrenagemP1(indiceSelecionadoP1, false);
-            indiceSelecionadoP1 = -1;
-            PlayerPrefs.DeleteKey("PersonagemP1");
-        }
-
-        float tempo = tempoInicialRoleta;
-        int indiceAtual = validos[0];
-
-        for (int i = 0; i < ciclosRoleta; i++)
-        {
-            if (i > 0)
-                SetDestaqueP1(indiceAtual, corDestaqueInvisivel);
-
-            indiceAtual = validos[Random.Range(0, validos.Count)];
-            focoP1 = indiceAtual;
-
-            PreviewPersonagemP1(indiceAtual);
-            SetDestaqueP1(indiceAtual, corHoverSuave);
-
-            yield return new WaitForSeconds(tempo);
-            tempo += 0.015f;
-        }
-
-        SetDestaqueP1(indiceAtual, corDestaqueInvisivel);
-
-        int final = validos[Random.Range(0, validos.Count)];
-        SelecionarPersonagemP1(final);
-        AtualizarFocoVisualP1(); // garante que nenhum destaque antigo (inclusive do Random) fique preso
-
-        sorteandoP1 = false;
-        estadoAtual = EstadoTela.SelecionandoPersonagens;
-    }
-
-    IEnumerator RoletaPersonagemP2()
-    {
-        if (PainelConfiguracaoIAAberto()) yield break;
-        if (sorteandoP2) yield break;
-
-        List<int> validos = ObterIndicesValidosP2();
-        if (validos.Count == 0) yield break;
-
-        if (!cpuPodeRepetirMesmoPersonagem && indiceSelecionadoP1 >= 0)
-        {
-            validos.Remove(indiceSelecionadoP1);
-
-            if (validos.Count == 0)
-                validos = ObterIndicesValidosP2();
-        }
-
-        sorteandoP2 = true;
-        ultimoLadoAtivo = 2;
-
-        // Limpa o destaque do próprio botão Random — sem isso ele fica "preso"
-        // com a cor de hover depois que a roleta seleciona um personagem real
-        if (destaqueRandomP2 != null) destaqueRandomP2.color = corDestaqueInvisivel;
-
-        if (indiceSelecionadoP2 >= 0)
-        {
-            SetDestaqueP2(indiceSelecionadoP2, corDestaqueInvisivel);
-            SetEngrenagemP2(indiceSelecionadoP2, false);
-            indiceSelecionadoP2 = -1;
-            PlayerPrefs.DeleteKey("PersonagemP2");
-        }
-
-        float tempo = tempoInicialRoleta;
-        int indiceAtual = validos[0];
-
-        for (int i = 0; i < ciclosRoleta; i++)
-        {
-            if (i > 0)
-                SetDestaqueP2(indiceAtual, corDestaqueInvisivel);
-
-            indiceAtual = validos[Random.Range(0, validos.Count)];
-            focoP2 = indiceAtual;
-
-            PreviewPersonagemP2(indiceAtual);
-            SetDestaqueP2(indiceAtual, corHoverSuave);
-
-            yield return new WaitForSeconds(tempo);
-            tempo += 0.015f;
-        }
-
-        SetDestaqueP2(indiceAtual, corDestaqueInvisivel);
-
-        int final = validos[Random.Range(0, validos.Count)];
-        SelecionarPersonagemP2(final);
-        AtualizarFocoVisualP2(); // garante que nenhum destaque antigo (inclusive do Random) fique preso
-
-        sorteandoP2 = false;
-        estadoAtual = EstadoTela.SelecionandoPersonagens;
-    }
-
     void SortearPersonagemParaP1()
     {
+        if (!PermiteSelecaoP1())
+            return;
+
         List<int> validos = ObterIndicesValidosP1();
 
         if (validos.Count == 0)
             return;
+
+        // Um novo clique deve representar um novo sorteio de verdade. Evita
+        // repetir imediatamente o personagem anterior quando há outra opção
+        // válida, sem eliminar a única opção disponível.
+        if (validos.Count > 1 && validos.Contains(indiceSelecionadoP1))
+            validos.Remove(indiceSelecionadoP1);
 
         int sorteado = validos[Random.Range(0, validos.Count)];
         SelecionarPersonagemP1(sorteado);
@@ -1838,6 +2067,9 @@ public class TelaSelecaoPlayer : MonoBehaviour
 
     void SortearPersonagemParaP2(int evitarIndiceP1 = -1)
     {
+        if (!PermiteSelecaoP2())
+            return;
+
         List<int> validos = ObterIndicesValidosP2();
 
         if (validos.Count == 0)
@@ -1851,18 +2083,38 @@ public class TelaSelecaoPlayer : MonoBehaviour
                 validos = ObterIndicesValidosP2();
         }
 
+        // Evita repetir o resultado imediatamente anterior do P2 sempre que
+        // ainda houver uma alternativa compatível com a regra do P1.
+        if (validos.Count > 1 && validos.Contains(indiceSelecionadoP2))
+            validos.Remove(indiceSelecionadoP2);
+
         int sorteado = validos[Random.Range(0, validos.Count)];
         SelecionarPersonagemP2(sorteado);
+    }
+
+    /// <summary>
+    /// Sorteia e confirma o personagem imediatamente. A seleção já aparece no
+    /// cartão do lado correspondente; não há animação de roleta nem bloqueio de
+    /// navegação.
+    /// </summary>
+    public void SortearPersonagemPublicamente(int lado)
+    {
+        if (lado == 1)
+            SortearPersonagemParaP1();
+        else if (lado == 2)
+            SortearPersonagemParaP2(indiceSelecionadoP1);
     }
 
     List<int> ObterIndicesValidosP1()
     {
         List<int> lista = new List<int>();
 
-        for (int i = 0; i < botoesPlayer1.Length; i++)
+        int total = Mathf.Max(corposPlayer1 != null ? corposPlayer1.Length : 0,
+                              nomesPlayer1 != null ? nomesPlayer1.Length : 0);
+        for (int i = 0; i < total; i++)
         {
-            bool valido = i < corposPlayer1.Length && corposPlayer1[i] != null
-                       && i < nomesPlayer1.Length && !string.IsNullOrEmpty(nomesPlayer1[i]);
+            bool valido = corposPlayer1 != null && i < corposPlayer1.Length && corposPlayer1[i] != null
+                       && nomesPlayer1 != null && i < nomesPlayer1.Length && !string.IsNullOrEmpty(nomesPlayer1[i]);
 
             if (valido)
                 lista.Add(i);
@@ -1875,23 +2127,18 @@ public class TelaSelecaoPlayer : MonoBehaviour
     {
         List<int> lista = new List<int>();
 
-        for (int i = 0; i < botoesPlayer2.Length; i++)
+        int total = Mathf.Max(corposPlayer2 != null ? corposPlayer2.Length : 0,
+                              nomesPlayer2 != null ? nomesPlayer2.Length : 0);
+        for (int i = 0; i < total; i++)
         {
-            bool valido = i < corposPlayer2.Length && corposPlayer2[i] != null
-                       && i < nomesPlayer2.Length && !string.IsNullOrEmpty(nomesPlayer2[i]);
+            bool valido = corposPlayer2 != null && i < corposPlayer2.Length && corposPlayer2[i] != null
+                       && nomesPlayer2 != null && i < nomesPlayer2.Length && !string.IsNullOrEmpty(nomesPlayer2[i]);
 
             if (valido)
                 lista.Add(i);
         }
 
         return lista;
-    }
-
-    Button PrimeiroBotaoValidoP1()
-    {
-        foreach (Button b in botoesPlayer1)
-            if (b != null && b.interactable) return b;
-        return null;
     }
 
     int ProximoIndiceValidoP1(int atual, int direcao)
@@ -1981,11 +2228,6 @@ public class TelaSelecaoPlayer : MonoBehaviour
         // Engrenagem P2 — só aparece no slot selecionado do P2, se P2 usa IA
         for (int i = 0; i < (engrenagensP2 != null ? engrenagensP2.Length : 0); i++)
             SetEngrenagemP2(i, UsaIAP2() && i == indiceSelecionadoP2);
-    }
-
-    Color CorHoverDoInspector(Selectable s)
-    {
-        return s != null ? s.colors.highlightedColor : corHoverBotao;
     }
 
     // ── Sistema próprio de sprites de Foco/Hover ───────────────────────────
@@ -2165,6 +2407,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         focoRetornoIA = ObterBotaoPersonagem(lado, index);
         estadoAtual = EstadoTela.ConfiguracaoIA;
         painel.SetActive(true);
+        SonsBotoesUI.RegistrarModal(painel);
 
         dropdownEstilo.ClearOptions();
         dropdownEstilo.AddOptions(new List<string>
@@ -2192,8 +2435,35 @@ public class TelaSelecaoPlayer : MonoBehaviour
             dropdownDificuldade.value = (int)dificuldadesP2[index];
         }
 
+        ConfigurarDropdownIA(dropdownEstilo, lado, 0);
+        ConfigurarDropdownIA(dropdownDificuldade, lado, 1);
+
         UIFocusUtility.Select(dropdownEstilo.gameObject);
         AtualizarFocoVisualPainelIA();
+    }
+
+    private void ConfigurarDropdownIA(TMP_Dropdown dropdown, int lado, int foco)
+    {
+        if (dropdown == null)
+            return;
+
+        // Os dropdowns antigos vinham serializados como não interativos. Isso
+        // bloqueava o clique e também o Submit pelo teclado/controle.
+        dropdown.interactable = true;
+
+        EventoHoverUI hover = dropdown.GetComponent<EventoHoverUI>();
+        if (hover == null)
+            hover = dropdown.gameObject.AddComponent<EventoHoverUI>();
+
+        hover.aoEntrar = () =>
+        {
+            if (!PainelConfiguracaoIAAberto() || ladoIAConfigAberta != lado)
+                return;
+
+            focoIAPanel = foco;
+            AplicarFocoIAPanel();
+        };
+        hover.aoSair = null;
     }
 
     void SalvarConfiguracaoIA()
@@ -2247,11 +2517,19 @@ public class TelaSelecaoPlayer : MonoBehaviour
         // e ClearSelection() abaixo garante que nada fica "preso" selecionado.
         if (ladoIAConfigAberta == 1)
         {
-            if (painelConfigIAP1 != null) painelConfigIAP1.SetActive(false);
+            if (painelConfigIAP1 != null)
+            {
+                painelConfigIAP1.SetActive(false);
+                SonsBotoesUI.RemoverModal(painelConfigIAP1);
+            }
         }
         else if (ladoIAConfigAberta == 2)
         {
-            if (painelConfigIAP2 != null) painelConfigIAP2.SetActive(false);
+            if (painelConfigIAP2 != null)
+            {
+                painelConfigIAP2.SetActive(false);
+                SonsBotoesUI.RemoverModal(painelConfigIAP2);
+            }
         }
 
         UIFocusUtility.ClearSelection();

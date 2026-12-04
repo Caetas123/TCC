@@ -82,7 +82,7 @@ public class HoverAssumeFoco : MonoBehaviour, IPointerEnterHandler
     public void OnPointerEnter(PointerEventData eventData)
     {
         Selectable s = GetComponent<Selectable>();
-        if (s == null || !s.interactable || !s.gameObject.activeInHierarchy) return;
+        if (s == null || !s.IsActive() || !s.IsInteractable()) return;
         if (EventSystem.current == null) return;
 
         EventSystem.current.SetSelectedGameObject(gameObject);

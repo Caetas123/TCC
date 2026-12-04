@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class LanguageManager : MonoBehaviour
 {
@@ -31,6 +32,28 @@ public class LanguageManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         SetupDictionaries();
+        CarregarIdioma();
+        SceneManager.sceneLoaded += ReaplicarIdiomaNaCena;
+        OnLanguageChanged?.Invoke();
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            SceneManager.sceneLoaded -= ReaplicarIdiomaNaCena;
+            Instance = null;
+        }
+    }
+
+    private void ReaplicarIdiomaNaCena(Scene cena, LoadSceneMode modo)
+    {
+        if (Instance != this)
+            return;
+
+        // Cada cena possui seus proprios textos e alguns prefabs tem valores
+        // serializados diferentes. O idioma salvo e reaplicado depois que a
+        // cena termina de carregar, garantindo consistencia no jogo inteiro.
         CarregarIdioma();
         OnLanguageChanged?.Invoke();
     }
@@ -139,12 +162,66 @@ public class LanguageManager : MonoBehaviour
 
             // ── Selecao de personagem ─────────────────────────────────────
             { "SELECT_PLAYER",    "SELECIONAR PLAYER" },
+            { "SELECT_PRESS_ENTER", "PRESSIONE ENTER PARA CONTINUAR" },
+            { "SELECT_CHOOSE_BOTH", "SELECIONE UM PERSONAGEM PARA CADA JOGADOR" },
+            { "BOT_OPTIONS_HINT", "ESCOLHA O ESTILO E A DIFICULDADE DO SEU BOT." },
+            { "SELECT_DIFFICULTY_BOT", "DIFICULDADE (BOT)" },
+            { "SELECT_STYLE_BOT", "ESTILO DO BOT" },
+            { "SELECT_CONFIRM", "CONFIRMAR" },
+            { "SELECT_BACK", "VOLTAR" },
+            { "SELECT_DETAILS", "DETALHES" },
+            { "SELECT_NAVIGATE", "NAVEGAR" },
             { "START_GAME",       "INICIAR" },
             { "BTN_SALVAR",       "SALVAR" },
             { "BTN_DESELECIONAR", "DESELECIONAR" },
             { "AVISO_DESCP1",     "Tecla Deselecionar: X" },
             { "AVISO_DESCP2",     "Tecla Deselecionar: M" },
             { "RANDOM_CHARACTER", "ALEATÓRIO" },
+
+            // ── Informações do personagem ───────────────────────────────
+            { "CHAR_INFO",           "INFORMAÇÕES DO PERSONAGEM" },
+            { "CHAR_INFO_CLOSE",     "FECHAR" },
+            { "CHAR_INFO_HINT",      "Passe pelos ataques para ver os frames em ação" },
+            { "CHAR_COMBAT_ANIMATION", "ANIMAÇÃO DE COMBATE" },
+            { "CHAR_SELECT_ACTION",  "Selecione uma ação para ver os frames da animação." },
+            { "CHAR_ATTACK",         "ATAQUE" },
+            { "CHAR_SPECIAL",        "ESPECIAL" },
+            { "CHAR_ULTIMATE",       "ULTIMATE" },
+            { "CHAR_DEFENSE",        "DEFESA" },
+            { "CHAR_STATS",          "ATRIBUTOS" },
+            { "CHAR_STAT_FORCE",     "Força" },
+            { "CHAR_STAT_ENERGY",    "Energia" },
+            { "CHAR_DAMAGE",         "Dano" },
+            { "CHAR_RANGE",          "Alcance" },
+            { "CHAR_COST",           "Custo" },
+            { "CHAR_SPEED",          "Velocidade" },
+            { "CHAR_JUMP",           "Força do pulo" },
+            { "CHAR_ENERGY",         "Recarga de energia" },
+            { "CHAR_BLOCK",          "Bloqueio" },
+            { "CHAR_STYLE",          "Estilo" },
+            { "CHAR_MELEE_DESC",     "Golpe direto de curta distância." },
+            { "CHAR_SPECIAL_DESC",   "Habilidade especial com efeito único." },
+            { "CHAR_CARRIERO_SPECIAL_DESC", "Sorteia Fogo, Lentidão ou Fraqueza. Acerte um ataque básico para aplicar ao rival por 8 s: Fogo queima; Lentidão reduz velocidade em 30%; Fraqueza reduz dano em 30%. Ou aperte Especial novamente para beber sem gastar energia: por 8 s, Fogo acelera a recarga de energia; Lentidão vira +30% de velocidade; Fraqueza vira +30% de dano." },
+            { "CHAR_CARRIERO_ULTIMATE_DESC", "Arremessa três frascos: Fogo, Lentidão e Fraqueza. Acerto direto causa dano e aplica o efeito por 12 s; perto da queda, apenas o efeito." },
+            { "CHAR_ULTIMATE_DESC",  "Golpe máximo para virar a luta." },
+            { "CHAR_DEFENSE_DESC",   "Reduz o dano recebido enquanto estiver ativa." },
+            { "CHAR_BURNING_SWORD_DESC", "Espada em chamas: ativa queimação nos golpes." },
+            { "CHAR_CRACK_DESC",     "Controle de área: salto + rachadura no chão." },
+            { "CHAR_LAVA_DESC",      "Espada cravada: lava no ponto de impacto." },
+            { "CHAR_RAY_DESC",       "Raio concentrado com impacto e recuo." },
+            { "CHAR_PALETTE_DESC",   "Paleta acompanha o rival e derrama tinta por 30 segundos." },
+            { "CHAR_SPEND",           "Gasto" },
+            { "CHAR_USAGE",           "Uso" },
+            { "CHAR_SPEND_FULL_BAR",  "Barra cheia" },
+            { "CHAR_SPEND_EMPTY_ALL", "Zera tudo" },
+            { "CHAR_SPEND_FIXED",     "Gasto fixo" },
+            { "CHAR_SPEND_GRADUAL",   "Gasto gradual" },
+            { "CHAR_USAGE_FULL_BAR",  "Barra cheia" },
+            { "CHAR_USAGE_FIXED",     "Gasto fixo" },
+            { "CHAR_AREA_CONTROL",   "Controle de área" },
+            { "CHAR_MOBILE",         "Agressivo e móvel" },
+            { "CHAR_BALANCED",        "Equilibrado" },
+            { "CHAR_PRESS_INFO",      "INFO" },
 
             // ── Avisos de selecao ─────────────────────────────────────────
             { "AVISO_SELECIONE_AMBOS", "Selecione um personagem para cada jogador antes de iniciar!" },
@@ -168,6 +245,8 @@ public class LanguageManager : MonoBehaviour
             { "ARENA_TITLE",          "ARENA DO JOGO" },
             { "ARENA_1",              "Quadra da Escola" },
             { "ARENA_2",              "Sala de Aula" },
+            { "ARENA_3",              "Corredor da Escola" },
+            { "ARENA_4",              "Entrada do Pátio" },
             { "ARENA_SELECIONE_AVISO","Selecione uma arena" },
 
             // ── Tempo e rounds ────────────────────────────────────────────
@@ -201,11 +280,19 @@ public class LanguageManager : MonoBehaviour
             { "ROUND_WIN",      "ganhou" },
             { "ROUND_VENCEDOR", "VENCEDOR" },
             { "ROUND_DRAW",     "Empate" },
+            { "ROUND_WON_TITLE", "VENCEU A RODADA" },
+            { "ROUND_DRAW_TITLE", "RODADA EMPATADA" },
+            { "HUD_MOVE", "MOVER" },
+            { "HUD_DEFEND", "DEFENDER" },
+            { "HUD_ATTACK", "ATAQUE" },
+            { "HUD_SPECIAL", "ESPECIAL" },
+            { "HUD_ULTIMATE", "ULTIMATE" },
 
             // ── Créditos ──────────────────────────────────────────────────
             { "CREDITOS_DEV", "DESENVOLVEDORES" },
             { "CREDITOS_DIS", "DESIGNER" },
             { "CREDITOS_CON", "CONCEITOS" },
+            { "CREDITOS_QA", "CONTROLE DE QUALIDADE" },
         };
 
         en = new Dictionary<string, string>()
@@ -275,12 +362,66 @@ public class LanguageManager : MonoBehaviour
 
             // ── Selecao de personagem ─────────────────────────────────────
             { "SELECT_PLAYER",    "PLAYER SELECT" },
+            { "SELECT_PRESS_ENTER", "PRESS ENTER TO CONTINUE" },
+            { "SELECT_CHOOSE_BOTH", "SELECT A CHARACTER FOR EACH PLAYER" },
+            { "BOT_OPTIONS_HINT", "CHOOSE YOUR BOT'S STYLE AND DIFFICULTY." },
+            { "SELECT_DIFFICULTY_BOT", "DIFFICULTY (BOT)" },
+            { "SELECT_STYLE_BOT", "BOT STYLE" },
+            { "SELECT_CONFIRM", "CONFIRM" },
+            { "SELECT_BACK", "BACK" },
+            { "SELECT_DETAILS", "DETAILS" },
+            { "SELECT_NAVIGATE", "NAVIGATE" },
             { "START_GAME",       "START" },
             { "BTN_SALVAR",       "SAVE" },
             { "BTN_DESELECIONAR", "DESELECT" },
             { "AVISO_DESCP1",     "Deselect Key: X" },
             { "AVISO_DESCP2",     "Deselect Key: M" },
             { "RANDOM_CHARACTER", "RANDOM" },
+
+            // ── Character information ───────────────────────────────────
+            { "CHAR_INFO",           "CHARACTER INFORMATION" },
+            { "CHAR_INFO_CLOSE",     "CLOSE" },
+            { "CHAR_INFO_HINT",      "Move through the attacks to see the frames in action" },
+            { "CHAR_COMBAT_ANIMATION", "COMBAT ANIMATION" },
+            { "CHAR_SELECT_ACTION",  "Select an action to view the animation frames." },
+            { "CHAR_ATTACK",         "ATTACK" },
+            { "CHAR_SPECIAL",        "SPECIAL" },
+            { "CHAR_ULTIMATE",       "ULTIMATE" },
+            { "CHAR_DEFENSE",        "DEFENSE" },
+            { "CHAR_STATS",          "ATTRIBUTES" },
+            { "CHAR_STAT_FORCE",     "Strength" },
+            { "CHAR_STAT_ENERGY",    "Energy" },
+            { "CHAR_DAMAGE",         "Damage" },
+            { "CHAR_RANGE",          "Range" },
+            { "CHAR_COST",           "Cost" },
+            { "CHAR_SPEED",          "Speed" },
+            { "CHAR_JUMP",           "Jump force" },
+            { "CHAR_ENERGY",         "Energy recharge" },
+            { "CHAR_BLOCK",          "Block" },
+            { "CHAR_STYLE",          "Style" },
+            { "CHAR_MELEE_DESC",     "A direct short-range strike." },
+            { "CHAR_SPECIAL_DESC",   "A special ability with a unique effect." },
+            { "CHAR_CARRIERO_SPECIAL_DESC", "Rolls Fire, Slowness or Weakness. Land a basic attack to apply it to the opponent for 8 s: Fire burns; Slowness cuts movement speed by 30%; Weakness cuts attack damage by 30%. Or press Special again to drink at no extra energy cost: for 8 s, Fire boosts energy recovery; Slowness becomes +30% speed; Weakness becomes +30% attack damage." },
+            { "CHAR_CARRIERO_ULTIMATE_DESC", "Throws three flasks: Fire, Slowness and Weakness. A direct hit deals damage and applies its effect for 12 s; landing nearby applies only the effect." },
+            { "CHAR_ULTIMATE_DESC",  "A finishing move that can turn the fight." },
+            { "CHAR_DEFENSE_DESC",   "Reduces received damage while active." },
+            { "CHAR_BURNING_SWORD_DESC", "Flaming sword: applies burn with attacks." },
+            { "CHAR_CRACK_DESC",     "Area control: jump and crack the ground." },
+            { "CHAR_LAVA_DESC",      "Embedded sword: lava at the impact point." },
+            { "CHAR_RAY_DESC",       "Focused beam with impact and recoil." },
+            { "CHAR_PALETTE_DESC",   "A palette follows the opponent and drops paint for 30 seconds." },
+            { "CHAR_SPEND",           "Spend" },
+            { "CHAR_USAGE",           "Use" },
+            { "CHAR_SPEND_FULL_BAR",  "Full bar" },
+            { "CHAR_SPEND_EMPTY_ALL", "Empties all" },
+            { "CHAR_SPEND_FIXED",     "Fixed cost" },
+            { "CHAR_SPEND_GRADUAL",   "Gradual cost" },
+            { "CHAR_USAGE_FULL_BAR",  "Full bar" },
+            { "CHAR_USAGE_FIXED",     "Fixed cost" },
+            { "CHAR_AREA_CONTROL",   "Area control" },
+            { "CHAR_MOBILE",         "Aggressive and mobile" },
+            { "CHAR_BALANCED",        "Balanced" },
+            { "CHAR_PRESS_INFO",      "INFO" },
 
             // ── Avisos de selecao ─────────────────────────────────────────
             { "AVISO_SELECIONE_AMBOS", "Select a character for each player before starting!" },
@@ -304,6 +445,8 @@ public class LanguageManager : MonoBehaviour
             { "ARENA_TITLE",           "GAME ARENA" },
             { "ARENA_1",               "School Court" },
             { "ARENA_2",               "The Classroom" },
+            { "ARENA_3",               "School Hallway" },
+            { "ARENA_4",               "Courtyard Entrance" },
             { "ARENA_SELECIONE_AVISO", "Select an arena" },
 
             // ── Tempo e rounds ────────────────────────────────────────────
@@ -337,11 +480,19 @@ public class LanguageManager : MonoBehaviour
             { "ROUND_WIN",      "won" },
             { "ROUND_VENCEDOR", "WINNER" },
             { "ROUND_DRAW",     "Draw" },
+            { "ROUND_WON_TITLE", "WON ROUND" },
+            { "ROUND_DRAW_TITLE", "ROUND DRAW" },
+            { "HUD_MOVE", "MOVE" },
+            { "HUD_DEFEND", "DEFEND" },
+            { "HUD_ATTACK", "ATTACK" },
+            { "HUD_SPECIAL", "SPECIAL" },
+            { "HUD_ULTIMATE", "ULTIMATE" },
 
             // ── Créditos ──────────────────────────────────────────────────
             { "CREDITOS_DEV", "DEVELOPERS" },
             { "CREDITOS_DIS", "DESIGNER" },
             { "CREDITOS_CON", "CONCEPTS" },
+            { "CREDITOS_QA", "QUALITY ASSURANCE" },
         };
     }
 }

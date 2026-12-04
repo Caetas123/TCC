@@ -31,6 +31,7 @@ public class MenuInicial : MonoBehaviour
     public GameObject primeiroBotaoMenuInicial;
 
     private Button[] botoesMenuPrincipal;
+    private CanvasGroup grupoMenuPrincipal;
 
     void Start()
     {
@@ -50,6 +51,16 @@ public class MenuInicial : MonoBehaviour
             botaoConfiguracoes,
             botaoSair
         };
+
+        // Os painéis são irmãos de MenuPrincipal no Canvas. Bloquear o grupo
+        // inteiro impede hover e cliques nos botões que ficam atrás deles.
+        Transform raizMenu = botaoStart != null ? botaoStart.transform.parent : null;
+        if (raizMenu != null)
+        {
+            grupoMenuPrincipal = raizMenu.GetComponent<CanvasGroup>();
+            if (grupoMenuPrincipal == null)
+                grupoMenuPrincipal = raizMenu.gameObject.AddComponent<CanvasGroup>();
+        }
 
         if (botaoCreditos != null)
         {
@@ -104,7 +115,17 @@ public class MenuInicial : MonoBehaviour
 
     void Update()
     {
-        if (!Input.GetKeyDown(KeyCode.Escape)) return;
+        bool algumPainelAberto = (painelCreditos != null && painelCreditos.activeSelf)
+            || (painelConfiguracoes != null && painelConfiguracoes.activeSelf)
+            || (painelConfirmacao != null && painelConfirmacao.activeSelf);
+
+        if (!algumPainelAberto && UIInputUtility.WasPlayerConfirmPressed())
+        {
+            UIInputUtility.SubmitSelected();
+            return;
+        }
+
+        if (!UIInputUtility.WasCancelPressed()) return;
 
         // Se algum painel está aberto, Esc fecha ele
         if (painelCreditos != null && painelCreditos.activeSelf)      { FecharCreditos();       return; }
@@ -118,7 +139,10 @@ public class MenuInicial : MonoBehaviour
     void AbrirCreditos()
     {
         if (painelCreditos != null)
+        {
             painelCreditos.SetActive(true);
+            SonsBotoesUI.RegistrarModal(painelCreditos);
+        }
 
         DefinirBotoesMenuPrincipalInterativos(false);
         SelecionarBotaoComAtraso(botaoFecharCreditos != null ? botaoFecharCreditos.gameObject : null);
@@ -127,7 +151,10 @@ public class MenuInicial : MonoBehaviour
     void FecharCreditos()
     {
         if (painelCreditos != null)
+        {
             painelCreditos.SetActive(false);
+            SonsBotoesUI.RemoverModal(painelCreditos);
+        }
 
         DefinirBotoesMenuPrincipalInterativos(true);
         SelecionarBotaoComAtraso(botaoCreditos != null ? botaoCreditos.gameObject : null);
@@ -141,7 +168,10 @@ public class MenuInicial : MonoBehaviour
     void AbrirConfirmacao()
     {
         if (painelConfirmacao != null)
+        {
             painelConfirmacao.SetActive(true);
+            SonsBotoesUI.RegistrarModal(painelConfirmacao);
+        }
 
         DefinirBotoesMenuPrincipalInterativos(false);
         SelecionarBotaoComAtraso(botaoNao != null ? botaoNao.gameObject : (botaoSim != null ? botaoSim.gameObject : null));
@@ -150,7 +180,10 @@ public class MenuInicial : MonoBehaviour
     void FecharConfirmacao()
     {
         if (painelConfirmacao != null)
+        {
             painelConfirmacao.SetActive(false);
+            SonsBotoesUI.RemoverModal(painelConfirmacao);
+        }
 
         DefinirBotoesMenuPrincipalInterativos(true);
         SelecionarBotaoComAtraso(botaoSair != null ? botaoSair.gameObject : null);
@@ -165,7 +198,10 @@ public class MenuInicial : MonoBehaviour
     void AbrirConfiguracoes()
     {
         if (painelConfiguracoes != null)
+        {
             painelConfiguracoes.SetActive(true);
+            SonsBotoesUI.RegistrarModal(painelConfiguracoes);
+        }
 
         DefinirBotoesMenuPrincipalInterativos(false);
 
@@ -177,7 +213,10 @@ public class MenuInicial : MonoBehaviour
     void FecharConfiguracoes()
     {
         if (painelConfiguracoes != null)
+        {
             painelConfiguracoes.SetActive(false);
+            SonsBotoesUI.RemoverModal(painelConfiguracoes);
+        }
 
         DefinirBotoesMenuPrincipalInterativos(true);
         SelecionarBotaoComAtraso(botaoConfiguracoes != null ? botaoConfiguracoes.gameObject : null);
@@ -185,6 +224,12 @@ public class MenuInicial : MonoBehaviour
 
     void DefinirBotoesMenuPrincipalInterativos(bool ativo)
     {
+        if (grupoMenuPrincipal != null)
+        {
+            grupoMenuPrincipal.interactable = ativo;
+            grupoMenuPrincipal.blocksRaycasts = ativo;
+        }
+
         if (botoesMenuPrincipal == null)
             return;
 
@@ -208,6 +253,10 @@ public class MenuInicial : MonoBehaviour
         yield return null;
 
         if (EventSystem.current == null || botao == null)
+            yield break;
+
+        Selectable selecionavel = botao.GetComponent<Selectable>();
+        if (selecionavel == null || !selecionavel.IsActive() || !selecionavel.IsInteractable())
             yield break;
 
         EventSystem.current.SetSelectedGameObject(null);

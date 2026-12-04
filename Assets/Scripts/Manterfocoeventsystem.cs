@@ -1,15 +1,36 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Garante que o EventSystem nunca perca o foco após navegação por teclado.
 /// NÃO interfere com o hover do mouse — deixa o Sprite Swap do Unity funcionar normalmente.
+///
+/// A navegação direcional fica exclusivamente com o InputSystemUIInputModule.
+/// Este componente só restaura o foco quando algum painel o perde. Antes ele
+/// também chamava FindSelectableOn* manualmente, fazendo a mesma tecla ser
+/// processada duas vezes e pulando um botão.
 /// </summary>
 public class ManterFocoEventSystem : MonoBehaviour
 {
     private GameObject ultimoSelecionado;
     private bool navegandoPorTeclado = false;
+
+    private void Awake()
+    {
+        // Este objeto deve ser apenas o EventSystem. Em algumas cenas ele tambem
+        // possuiu um Button acidental, que entrava na rota de navegacao.
+        var botaoDoEventSystem = GetComponent<Button>();
+        if (botaoDoEventSystem != null)
+        {
+            botaoDoEventSystem.interactable = false;
+
+            var navegacao = botaoDoEventSystem.navigation;
+            navegacao.mode = Navigation.Mode.None;
+            botaoDoEventSystem.navigation = navegacao;
+        }
+    }
 
     // Teclas de navegação — quando usadas, ativa modo teclado
     private static readonly KeyCode[] teclasNavegacao =
@@ -23,10 +44,15 @@ public class ManterFocoEventSystem : MonoBehaviour
     {
         if (EventSystem.current == null) return;
 
+        // A seleção desativa a navegação global enquanto controla P1/P2.
+        // Respeita esse estado sem procurar componentes na cena a cada frame.
+        if (!EventSystem.current.sendNavigationEvents)
+            return;
+
         // Detecta se o usuário está usando o teclado para navegar
         foreach (KeyCode tecla in teclasNavegacao)
         {
-            if (Input.GetKeyDown(tecla))
+            if (UIInputUtility.WasKeyPressed(tecla))
             {
                 navegandoPorTeclado = true;
                 break;
@@ -34,7 +60,21 @@ public class ManterFocoEventSystem : MonoBehaviour
         }
 
         // Detecta se o mouse se moveu — desativa modo teclado
-        if (Input.GetAxis("Mouse X") != 0 || Input.GetAxis("Mouse Y") != 0)
+        bool mouseMoveu = false;
+#if ENABLE_LEGACY_INPUT_MANAGER
+        try
+        {
+            mouseMoveu = Input.GetAxis("Mouse X") != 0 || Input.GetAxis("Mouse Y") != 0;
+        }
+        catch (System.InvalidOperationException)
+        {
+            // O projeto também pode estar usando somente o Input System novo.
+        }
+#endif
+        if (!mouseMoveu && Mouse.current != null)
+            mouseMoveu = Mouse.current.delta.ReadValue().sqrMagnitude > 0.01f;
+
+        if (mouseMoveu)
         {
             navegandoPorTeclado = false;
         }
@@ -60,4 +100,5 @@ public class ManterFocoEventSystem : MonoBehaviour
             }
         }
     }
+
 }
