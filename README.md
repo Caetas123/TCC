@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🥊 Jogo de luta Pixel art 2D (TCC)
+# 🥊 Jogo de luta Pixel art 2D
 
 ### **The Last Teacher**
 
@@ -48,17 +48,3 @@ Feito em Unity por estudantes de Desenvolvimento de Sistemas como Trabalho de Co
 ## Sobre o projeto
 
 **The Last Teacher** transforma o cotidiano escolar em um jogo de luta 2D. O projeto combina programação, game design e arte em pixel art para criar uma experiência jogável inspirada na comunidade da escola.
-
-Na pesquisa exploratória do TCC, **83,7% dos 80 estudantes consultados** demonstraram interesse ou muito interesse na proposta.
-
-## Abra o projeto
-
-O projeto usa **Unity 6 (6000.0.59f2)**.
-
-1. Clone ou baixe este repositório.
-2. Abra a pasta do projeto pelo Unity Hub usando essa versão do Unity.
-3. Abra `Assets/Scenes/TelaInicial.unity` e pressione **Play**.
-
-## Trabalho de conclusão
-
-O relatório e os materiais de apresentação estão na pasta [`entrega/`](entrega/).
