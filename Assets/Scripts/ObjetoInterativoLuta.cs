@@ -18,6 +18,7 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
     private static readonly Dictionary<string, Sprite[]> animacoesCriadas = new Dictionary<string, Sprite[]>();
     private static readonly Dictionary<string, Sprite> glifosTecla = new Dictionary<string, Sprite>();
     private static Sprite fundoTecla;
+    private static Sprite sombraObjeto;
     private static string ultimaCenaInicializada;
 
     private const float DuracaoPadraoSegurar = 0.8f;
@@ -28,6 +29,7 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
 
     private SpriteRenderer spriteRenderer;
     private SpriteRenderer contornoSprite;
+    private SpriteRenderer sombraChao;
     private Material materialContorno;
     private Material materialPrompt;
     private Bounds limitesLocaisVisiveis;
@@ -59,34 +61,36 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
     private Vector2 tamanhoColisor = new Vector2(1f, 1f);
     private float alturaPrompt = 1.25f;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void RegistrarInicializacaoDeCena()
+    public static void GarantirObjetosDaCena()
     {
-        SceneManager.sceneLoaded -= AoCarregarCena;
-        SceneManager.sceneLoaded += AoCarregarCena;
         CriarObjetosDaCena(SceneManager.GetActiveScene());
-    }
-
-    private static void AoCarregarCena(Scene cena, LoadSceneMode modo)
-    {
-        CriarObjetosDaCena(cena);
     }
 
     private static void CriarObjetosDaCena(Scene cena)
     {
-        if (cena.name != "cena1" && cena.name != "cena2")
+        if (cena.name != "cena1" && cena.name != "cena2" &&
+            cena.name != "cenaCorredor" && cena.name != "cenaPatio")
             return;
 
-        if (ultimaCenaInicializada == cena.name &&
-            GameObject.Find("ObjetosInterativos") != null)
+        GameObject raiz = GameObject.Find("ObjetosInterativos");
+        if (cena.name == "cenaPatio" && raiz != null)
+        {
+            // O Unity pode manter a cena antiga aberta em memória após a edição
+            // do YAML. Atualiza apenas as âncoras antigas; ajustes posteriores
+            // feitos no Inspector continuam valendo.
+            Transform banco = raiz.transform.Find("BancoInterativo");
+            if (banco != null && (banco.localPosition.y > 0.5f ||
+                banco.localPosition.y < 0.2f || banco.localScale.x < 1.35f))
+            {
+                Vector3 posicao = banco.localPosition;
+                banco.localPosition = new Vector3(posicao.x, 0.28f, posicao.z);
+                banco.localScale = new Vector3(1.5f, 1.6f, 1f);
+            }
+        }
+        if (raiz != null && raiz.GetComponentsInChildren<ObjetoInterativoLuta>(true).Length >= 2)
             return;
-
-        GameObject antigo = GameObject.Find("ObjetosInterativos");
-        if (antigo != null)
-            Destroy(antigo);
-
         ultimaCenaInicializada = cena.name;
-        GameObject raiz = new GameObject("ObjetosInterativos");
+        if (raiz == null) raiz = new GameObject("ObjetosInterativos");
 
         float y = 542.25f;
         LutadorController2D[] lutadores = FindObjectsByType<LutadorController2D>(FindObjectsSortMode.None);
@@ -120,12 +124,11 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
                 raiz.transform,
                 "ArmarioInterativo",
                 "Interativos/armario_ginasio",
-                // Escala e linha de apoio da porta azul no fundo da quadra.
                 new Vector3(centroX - 4.3f, y + 3.3f, 0f),
                 0.24f,
                 new Vector2(0.95f, 1.65f));
         }
-        else
+        else if (cena.name == "cena2")
         {
             // O TV fixado na parede continua pertencendo ao fundo. O computador
             // da mesa e a mochila da cadeira são sprites separados para poderem
@@ -146,6 +149,26 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
                 0.20f,
                 new Vector2(1.0f, 1.1f));
         }
+        else if (cena.name == "cenaCorredor")
+        {
+            // Os dois objetos ficam apoiados no piso do corredor.
+            CriarObjeto(raiz.transform, "ExtintorInterativo", "Interativos/objetos_corredor_patio#0",
+                new Vector3(centroX - 5.7f, y + 0.25f, 0f), 0.90f,
+                new Vector2(0.8f, 1.25f));
+            CriarObjeto(raiz.transform, "LixeiraInterativa", "Interativos/objetos_corredor_patio#1",
+                new Vector3(centroX + 5.7f, y + 0.25f, 0f), 0.90f,
+                new Vector2(0.9f, 1.0f));
+        }
+        else // entrada do pátio
+        {
+            // Os dois objetos apoiam na calçada, na mesma linha dos lutadores.
+            CriarObjeto(raiz.transform, "ConeInterativo", "Interativos/objetos_corredor_patio#2",
+                new Vector3(centroX + 5.8f, y + 0.35f, 0f), 0.90f,
+                new Vector2(0.85f, 0.9f));
+            CriarObjeto(raiz.transform, "BancoInterativo", "Interativos/banco_patio_perspectiva",
+                new Vector3(centroX - 5.7f, y - 0.32f, 0f), 1.2f,
+                new Vector2(2.3f, 1.0f));
+        }
     }
 
     private static void CriarObjeto(
@@ -156,25 +179,42 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
         float escala,
         Vector2 tamanhoColisor)
     {
-        Sprite sprite = CarregarSprite(caminhoSprite, 256f);
+        Sprite sprite = caminhoSprite.Contains("#")
+            ? CarregarSpriteFolha(caminhoSprite)
+            : CarregarSprite(caminhoSprite, nome == "BancoInterativo" ? 64f : 256f);
         if (sprite == null)
         {
             Debug.LogWarning("[ObjetoInterativoLuta] Sprite não encontrado: " + caminhoSprite);
             return;
         }
 
-        GameObject objeto = new GameObject(nome);
-        objeto.transform.SetParent(pai, false);
-        objeto.transform.position = posicao;
-        objeto.transform.localScale = Vector3.one * escala;
-
-        SpriteRenderer sr = objeto.AddComponent<SpriteRenderer>();
+        Transform pontoDaCena = pai.Find(nome);
+        GameObject objeto = pontoDaCena != null ? pontoDaCena.gameObject : new GameObject(nome);
+        if (pontoDaCena == null)
+        {
+            objeto.transform.SetParent(pai, false);
+            objeto.transform.position = posicao;
+            objeto.transform.localScale = nome == "BancoInterativo"
+                ? new Vector3(1.5f, 1.6f, 1f) : Vector3.one * escala;
+        }
+        if (objeto.GetComponent<ObjetoInterativoLuta>() != null) return;
+        float escalaDaCena = objeto.transform.lossyScale.x;
+        SpriteRenderer sr = objeto.GetComponent<SpriteRenderer>();
+        if (sr == null) sr = objeto.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
+        if (nome == "BancoInterativo")
+        {
+            sr.color = new Color(0.77f, 0.76f, 0.81f, 1f);
+            sr.flipX = false;
+        }
         sr.sortingLayerID = 0;
-        sr.sortingOrder = nome == "BolaInterativa" ? 12 : -1;
+        // Cone e banco pertencem ao plano de fundo da calçada. O contorno
+        // ocupa a ordem seguinte e ainda fica atrás dos lutadores.
+        sr.sortingOrder = nome == "ConeInterativo" || nome == "BancoInterativo"
+            ? -2 : nome == "BolaInterativa" || nome == "CaixaInterativa" ? 12 : -1;
 
         ObjetoInterativoLuta controlador = objeto.AddComponent<ObjetoInterativoLuta>();
-        controlador.Configurar(nome, sprite, sr, escala, tamanhoColisor);
+        controlador.Configurar(nome, sprite, sr, escalaDaCena, tamanhoColisor);
     }
 
     private static Sprite CarregarSprite(string caminho, float pixelsPorUnidade)
@@ -206,6 +246,37 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
             SpriteMeshType.FullRect);
         sprite.name = textura.name + "_RuntimeSprite";
         spritesCriados[chave] = sprite;
+        return sprite;
+    }
+
+    private static Sprite CarregarSpriteFolha(string caminho)
+    {
+        if (spritesCriados.TryGetValue(caminho, out Sprite existente) && existente != null)
+            return existente;
+        string[] partes = caminho.Split('#');
+        if (partes.Length != 2 || !int.TryParse(partes[1], out int indice) || indice < 0 || indice > 3)
+            return null;
+        Texture2D folha = Resources.Load<Texture2D>(partes[0]);
+        if (folha == null) return null;
+        ConfigurarFiltroPixelado(folha);
+        int meiaLargura = folha.width / 2, meiaAltura = folha.height / 2;
+        int xInicial = (indice % 2) * meiaLargura;
+        int yInicial = (indice < 2 ? 1 : 0) * meiaAltura;
+        Color32[] pixels = folha.GetPixels32();
+        int minX = folha.width, minY = folha.height, maxX = -1, maxY = -1;
+        for (int y = yInicial; y < yInicial + meiaAltura; y++)
+        for (int x = xInicial; x < xInicial + meiaLargura; x++)
+            if (pixels[y * folha.width + x].a > 10)
+            {
+                minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x);
+                minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+            }
+        if (maxX < minX || maxY < minY) return null;
+        Rect recorte = new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        Sprite sprite = Sprite.Create(folha, recorte, new Vector2(0.5f, 0f),
+            256f, 0, SpriteMeshType.FullRect);
+        sprite.name = "Objeto_" + indice;
+        spritesCriados[caminho] = sprite;
         return sprite;
     }
 
@@ -272,6 +343,20 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
         return frames;
     }
 
+    private static Sprite[] AnimacaoArremessoCarriero(DadosPersonagem dados)
+    {
+        if (dados == null)
+            return null;
+        if (dados.framesArremesso != null && dados.framesArremesso.Length == 2 &&
+            dados.framesArremesso[0] != null && dados.framesArremesso[1] != null)
+            return dados.framesArremesso;
+        // Os dois primeiros frames do ataque têm braço recolhido e estendido.
+        // O especial da poção não representa um lançamento de objeto.
+        if (dados.framesAttack == null || dados.framesAttack.Length < 2)
+            return null;
+        return new[] { dados.framesAttack[0], dados.framesAttack[1] };
+    }
+
     private static void ConfigurarFiltroPixelado(Texture2D textura)
     {
         if (textura == null)
@@ -325,7 +410,8 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
         // Estes objetos ficam no plano dos móveis/parede; a aproximação do
         // lutador acontece no chão. Usa a distância horizontal para alcançá-los.
         if (nome == "ArmarioInterativo" || nome == "ComputadorInterativo" ||
-            nome == "MochilaInterativa")
+            nome == "MochilaInterativa" || nome == "ExtintorInterativo" ||
+            nome == "LixeiraInterativa" || nome == "BancoInterativo")
         {
             distanciaHorizontal = 1.6f;
             distanciaVertical = float.PositiveInfinity;
@@ -349,6 +435,11 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
         lutadoresDaCena = FindObjectsByType<LutadorController2D>(FindObjectsSortMode.None);
 
         CriarBordaSprite();
+        if (nome == "ExtintorInterativo" || nome == "LixeiraInterativa" ||
+            nome == "ConeInterativo" || nome == "BancoInterativo")
+        {
+            CriarSombraChao();
+        }
 
         colisor = gameObject.AddComponent<BoxCollider2D>();
         colisor.isTrigger = true;
@@ -396,12 +487,42 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
             spritesCriados[chave] = sprite;
         }
         contornoSprite.sprite = sprite;
+        contornoSprite.flipX = spriteRenderer.flipX;
         contornoSprite.sortingLayerID = spriteRenderer.sortingLayerID;
         contornoSprite.sortingOrder = spriteRenderer.sortingOrder + 1;
         materialContorno = new Material(shader);
         materialContorno.SetColor("_Color", corBorda);
         materialContorno.SetFloat("_Largura", 0.045f * spriteObjeto.pixelsPerUnit / escalaVisual);
         contornoSprite.sharedMaterial = materialContorno;
+    }
+
+    private void CriarSombraChao()
+    {
+        if (sombraObjeto == null)
+        {
+            Texture2D textura = new Texture2D(16, 5, TextureFormat.RGBA32, false);
+            textura.filterMode = FilterMode.Point;
+            Color32[] pixels = new Color32[16 * 5];
+            int[] larguras = { 8, 12, 16, 12, 8 };
+            for (int y = 0; y < 5; y++)
+            for (int x = 0; x < 16; x++)
+                pixels[y * 16 + x] = Mathf.Abs(x - 7.5f) < larguras[y] * 0.5f
+                    ? new Color32(28, 23, 28, 82)
+                    : new Color32(0, 0, 0, 0);
+            textura.SetPixels32(pixels);
+            textura.Apply();
+            sombraObjeto = Sprite.Create(textura, new Rect(0, 0, 16, 5),
+                new Vector2(0.5f, 0.5f), 16f);
+        }
+
+        GameObject sombra = new GameObject("SombraNoPiso", typeof(SpriteRenderer));
+        sombra.transform.SetParent(transform, false);
+        sombra.transform.localPosition = new Vector3(0f,
+            nomeObjeto == "BancoInterativo" ? -0.6f : 0.04f, 0f);
+        sombraChao = sombra.GetComponent<SpriteRenderer>();
+        sombraChao.sprite = sombraObjeto;
+        sombraChao.sortingLayerID = spriteRenderer.sortingLayerID;
+        sombraChao.sortingOrder = spriteRenderer.sortingOrder - 1;
     }
 
     private Bounds ObterLimitesVisiveis()
@@ -512,6 +633,8 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
                 continue;
 
             float distancia = dx + dy * 0.35f;
+            if (!EhObjetoPreferido(lutador, distancia))
+                continue;
             if (distancia < menorDistancia)
             {
                 menorDistancia = distancia;
@@ -522,7 +645,61 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
         return melhor;
     }
 
-    public static bool TentarUsoPelaIA(LutadorController2D lutador)
+    private bool EhObjetoPreferido(LutadorController2D lutador, float minhaDistancia)
+    {
+        // Quando dois objetos ficam ao alcance da mesma tecla, somente o mais
+        // próximo recebe progresso. Assim um aperto não inicia dois arremessos.
+        for (int i = 0; i < objetosAtivos.Count; i++)
+        {
+            ObjetoInterativoLuta outro = objetosAtivos[i];
+            if (outro == null || outro == this || !outro.isActiveAndEnabled ||
+                outro.consumidoNaRodada || outro.emUso)
+                continue;
+            float dx = outro.DistanciaHorizontalPara(lutador);
+            float dy = Mathf.Abs(lutador.transform.position.y - outro.transform.position.y);
+            if (dx > outro.distanciaHorizontal || dy > outro.distanciaVertical)
+                continue;
+            float distancia = dx + dy * 0.35f;
+            if (distancia < minhaDistancia - 0.001f ||
+                (Mathf.Abs(distancia - minhaDistancia) <= 0.001f &&
+                 outro.GetInstanceID() < GetInstanceID()))
+                return false;
+        }
+        return true;
+    }
+
+    public bool DisponivelParaIA(LutadorController2D lutador)
+    {
+        return lutador != null && isActiveAndEnabled && !emUso &&
+            !consumidoNaRodada && progresso <= 0.05f;
+    }
+
+    public static ObjetoInterativoLuta EncontrarObjetoParaIA(LutadorController2D lutador, float distanciaMaxima)
+    {
+        if (lutador == null || lutador.oponente == null) return null;
+        ObjetoInterativoLuta escolhido = null;
+        float menorDistancia = distanciaMaxima;
+
+        for (int i = 0; i < objetosAtivos.Count; i++)
+        {
+            ObjetoInterativoLuta objeto = objetosAtivos[i];
+            if (objeto == null || !objeto.DisponivelParaIA(lutador)) continue;
+            float dx = objeto.DistanciaHorizontalPara(lutador);
+            float dy = Mathf.Abs(lutador.transform.position.y - objeto.transform.position.y);
+            float distanciaAlvo = Mathf.Abs(lutador.oponente.transform.position.x - objeto.transform.position.x);
+            if (dy > objeto.distanciaVertical || dx > distanciaMaxima ||
+                distanciaAlvo > ObterAlcanceMaximoArremesso() ||
+                objeto.ObterFramesDoPersonagem(lutador) == null) continue;
+            if (dx < menorDistancia)
+            {
+                menorDistancia = dx;
+                escolhido = objeto;
+            }
+        }
+        return escolhido;
+    }
+
+    public static bool TentarUsoPelaIA(LutadorController2D lutador, ObjetoInterativoLuta alvo = null)
     {
         if (Time.timeScale == 0f || lutador == null || !lutador.isActiveAndEnabled ||
             !lutador.controladoPorIA || !lutador.PodeInteragirComObjeto())
@@ -541,7 +718,8 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
         for (int i = 0; i < objetosAtivos.Count; i++)
         {
             ObjetoInterativoLuta objeto = objetosAtivos[i];
-            if (objeto == null || !objeto.isActiveAndEnabled || objeto.emUso || objeto.consumidoNaRodada || objeto.progresso > 0.05f)
+            if (alvo != null && objeto != alvo) continue;
+            if (objeto == null || !objeto.DisponivelParaIA(lutador))
                 continue;
 
             float dx = objeto.DistanciaHorizontalPara(lutador);
@@ -706,7 +884,13 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
     private Vector3 ObterPosicaoPrompt()
     {
         if (spriteRenderer != null && spriteRenderer.sprite != null)
-            return ObterLimitesVisiveis().center;
+        {
+            Bounds limites = ObterLimitesVisiveis();
+            if (nomeObjeto == "ExtintorInterativo" || nomeObjeto == "LixeiraInterativa" ||
+                nomeObjeto == "ConeInterativo" || nomeObjeto == "CaixaInterativa")
+                return limites.center + Vector3.up * (limites.extents.y + 0.28f);
+            return limites.center;
+        }
 
         return transform.position + Vector3.up * (ObterAlturaPrompt() * 0.5f);
     }
@@ -922,7 +1106,7 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
             ? origem.dadosPersonagem.danoAtaque
             : 10;
         int dano = Mathf.Max(1, Mathf.RoundToInt(danoBase * 1.5f));
-        alvo.ReceberDano(dano);
+        alvo.ReceberDano(dano, origem);
     }
 
     private Sprite[] ObterFramesDoPersonagem(LutadorController2D lutador)
@@ -937,6 +1121,8 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
             return CarregarAnimacao("Jamanta");
         if (string.Equals(nome, "Renata", System.StringComparison.OrdinalIgnoreCase))
             return CarregarAnimacao("Renata");
+        if (lutador.dadosPersonagem.usaEspecialCarriero)
+            return AnimacaoArremessoCarriero(lutador.dadosPersonagem);
 
         return null;
     }
@@ -947,6 +1133,8 @@ public sealed class ObjetoInterativoLuta : MonoBehaviour
             spriteRenderer.enabled = visivel;
         if (contornoSprite != null)
             contornoSprite.enabled = visivel;
+        if (sombraChao != null)
+            sombraChao.enabled = visivel;
     }
 
     public static void ResetarObjetosDaRodada()

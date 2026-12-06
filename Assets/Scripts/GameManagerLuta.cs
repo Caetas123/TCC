@@ -7,6 +7,38 @@ using System.Collections;
 
 public class GameManagerLuta : MonoBehaviour
 {
+    private static readonly string[] FRASES_DIEGO_VITORIA_PT =
+    {
+        "Conhece-te a ti mesmo. Agora conheça a derrota.",
+        "A razão venceu a força.",
+        "Sua existência foi apenas um argumento refutado.",
+        "O silêncio é a resposta dos derrotados.",
+        "Não foi violência. Foi uma demonstração filosófica."
+    };
+
+    private static readonly string[] FRASES_DIEGO_VITORIA_EN =
+    {
+        "Know thyself. Now know defeat.",
+        "Reason has defeated strength.",
+        "Your existence was merely an argument refuted.",
+        "Silence is the answer of the defeated.",
+        "It was not violence. It was a philosophical demonstration."
+    };
+
+    private static readonly string[] FRASES_DIEGO_EMPATE_PT =
+    {
+        "A história não registrará vencedores hoje.",
+        "Dois guerreiros, zero argumentos definitivos.",
+        "Até a filosofia ficou sem resposta."
+    };
+
+    private static readonly string[] FRASES_DIEGO_EMPATE_EN =
+    {
+        "History will record no winners today.",
+        "Two warriors, zero definitive arguments.",
+        "Even philosophy was left without an answer."
+    };
+
     [Header("Players da cena")]
     public LutadorController2D player1;
     public LutadorController2D player2;
@@ -43,9 +75,9 @@ public class GameManagerLuta : MonoBehaviour
     [Header("UI Controles")]
     public TextMeshProUGUI controlesP1;
     public TextMeshProUGUI controlesP2;
-    public float tempoExibirControles = 4f;
+    public float tempoExibirControles = 7.5f;
     [Tooltip("Mantém as teclas de ataque, especial e ultimate visíveis durante toda a luta.")]
-    public bool manterControlesVisiveis = true;
+    public bool manterControlesVisiveis = false;
 
     [Header("UI Round e Tempo")]
     public TextMeshProUGUI textoRound;
@@ -114,6 +146,10 @@ public class GameManagerLuta : MonoBehaviour
     private Coroutine rotinaRetratosEmpate;
     private Image imagemBalaoVencedor;
     private TextMeshProUGUI textoBalaoVencedor;
+    private bool ultimoRoundEmpatado;
+    private int numeroUltimoRound;
+    private Image imagemRoundWinArte;
+    private Image imagemRoundWinEmpate;
 
     void Awake()
     {
@@ -168,6 +204,8 @@ public class GameManagerLuta : MonoBehaviour
         }
 
         AtualizarRetratosHUD();
+        PrepararSombrasChao();
+        ObjetoInterativoLuta.GarantirObjetosDaCena();
 
         // BUG 23 — usa SpawnPoint fixo se configurado, senão usa posição atual
         posInicialP1 = spawnP1 != null ? spawnP1.position : (player1 != null ? player1.transform.position : Vector3.zero);
@@ -175,6 +213,11 @@ public class GameManagerLuta : MonoBehaviour
 
         if (painelFim != null)
             painelFim.SetActive(false);
+        if (painelRoundWin != null)
+            painelRoundWin.SetActive(false);
+
+        // O HUD fica salvo em cada cena. Nao sobrescrever o layout ajustado no Inspector.
+        PrepararPainelRound();
 
         if (botaoReiniciar != null)
         {
@@ -190,6 +233,8 @@ public class GameManagerLuta : MonoBehaviour
 
         AtualizarTextoControles();
         AtualizarPlacar();
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.IniciarMusicaCombate();
         IniciarRound();
 
         // Subscreve ao evento de mudança de idioma
@@ -199,6 +244,8 @@ public class GameManagerLuta : MonoBehaviour
     void OnDestroy()
     {
         LanguageManager.OnLanguageChanged -= AtualizarTextosIdioma;
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PararMusicaCombate();
     }
 
     /// <summary>
@@ -211,6 +258,8 @@ public class GameManagerLuta : MonoBehaviour
         AtualizarTextoRound();
         AtualizarTextoTempo();
         AtualizarTextoControles();
+        if (painelRoundWin != null && painelRoundWin.activeSelf)
+            AtualizarTextoPainelRound();
     }
 
     void Update()
@@ -349,6 +398,24 @@ public class GameManagerLuta : MonoBehaviour
     {
         ConfigurarRetratoHUD(rostoP1, player1);
         ConfigurarRetratoHUD(rostoP2, player2);
+    }
+
+    void PrepararSombrasChao()
+    {
+        // A quadra já tem leitura de chão correta. Nas outras arenas, a sombra
+        // de contato ancora os pés no piso em perspectiva, inclusive no salto.
+        if (SceneManager.GetActiveScene().name == "cena1") return;
+        CriarSombraChao(player1, "SombraChaoP1");
+        CriarSombraChao(player2, "SombraChaoP2");
+    }
+
+    void CriarSombraChao(LutadorController2D jogador, string nome)
+    {
+        if (jogador == null) return;
+        SpriteRenderer corpo = jogador.GetComponentInChildren<SpriteRenderer>();
+        if (corpo == null || corpo.sprite == null) return;
+        GameObject objeto = new GameObject(nome);
+        objeto.AddComponent<SombraChaoLuta>().Configurar(jogador.transform, corpo);
     }
 
     private void ConfigurarRetratoHUD(Image imagem, LutadorController2D jogador)
@@ -501,6 +568,11 @@ public class GameManagerLuta : MonoBehaviour
 
     void AtualizarTextoControles()
     {
+        string mover = TextoHUD("HUD_MOVE", "MOVER");
+        string defender = TextoHUD("HUD_DEFEND", "DEFENDER");
+        string atacar = TextoHUD("HUD_ATTACK", "ATAQUE");
+        string especial = TextoHUD("HUD_SPECIAL", "ESPECIAL");
+        string ultimate = TextoHUD("HUD_ULTIMATE", "ULTIMATE");
         if (controlesP1 != null)
         {
             string esq = FormatarTecla(PlayerPrefs.GetString("P1_Esquerda", "A"));
@@ -510,7 +582,7 @@ public class GameManagerLuta : MonoBehaviour
             string esp = FormatarTecla(PlayerPrefs.GetString("P1_Especial", "G"));
             string ult = FormatarTecla(PlayerPrefs.GetString("P1_Ultimate", "H"));
 
-            controlesP1.text = $"P1 {esq}/{dir} DEF:{def} ATAQUE:{atk} ESPECIAL:{esp} ULTIMATE:{ult}";
+            controlesP1.text = $"<color=#62AAFF>{esq}/{dir}</color>  {mover}\n{def}  {defender}\n{atk}  {atacar}\n{esp}  {especial}\n<color=#FFD54B>{ult}</color>  {ultimate}";
             controlesP1.enableAutoSizing = true;
             if (controlesP1.fontSizeMin <= 0f) controlesP1.fontSizeMin = 8f;
         }
@@ -524,10 +596,84 @@ public class GameManagerLuta : MonoBehaviour
             string esp = FormatarTecla(PlayerPrefs.GetString("P2_Especial", "L"));
             string ult = FormatarTecla(PlayerPrefs.GetString("P2_Ultimate", "M"));
 
-            controlesP2.text = $"P2 {esq}/{dir} DEF:{def} ATAQUE:{atk} ESPECIAL:{esp} ULTIMATE:{ult}";
+            controlesP2.text = $"<color=#FF7777>{esq}/{dir}</color>  {mover}\n{def}  {defender}\n{atk}  {atacar}\n{esp}  {especial}\n<color=#FFD54B>{ult}</color>  {ultimate}";
             controlesP2.enableAutoSizing = true;
             if (controlesP2.fontSizeMin <= 0f) controlesP2.fontSizeMin = 8f;
         }
+    }
+
+    string TextoHUD(string chave, string fallback)
+    {
+        return LanguageManager.Instance != null ? LanguageManager.Instance.GetText(chave) : fallback;
+    }
+
+    void PosicionarHUD(RectTransform rect, float x, float y, float largura, float altura)
+    {
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, y);
+        rect.sizeDelta = new Vector2(largura, altura);
+    }
+
+    void PrepararPainelRound()
+    {
+        if (painelRoundWin == null || textoRoundWinNome == null) return;
+        Transform canvas = textoRoundWinNome.transform.parent;
+        if (canvas == null) return;
+
+        // A arte antiga da cena pode estar sem sprite no primeiro frame e
+        // aparecia como um retângulo branco. Só a exibimos para empate.
+        foreach (Image imagem in canvas.GetComponentsInChildren<Image>(true))
+            if (imagem.transform.parent == canvas) imagem.enabled = false;
+        foreach (LocalizedImage localizada in canvas.GetComponentsInChildren<LocalizedImage>(true))
+            if (localizada.transform.parent == canvas)
+            {
+                imagemRoundWinEmpate = localizada.GetComponent<Image>();
+                break;
+            }
+
+        Transform existente = canvas.Find("ArteRoundIntegrada");
+        GameObject arte = existente != null ? existente.gameObject :
+            new GameObject("ArteRoundIntegrada", typeof(RectTransform), typeof(Image));
+        if (existente == null) arte.transform.SetParent(canvas, false);
+        imagemRoundWinArte = arte.GetComponent<Image>();
+        imagemRoundWinArte.preserveAspect = true;
+        imagemRoundWinArte.raycastTarget = false;
+        imagemRoundWinArte.color = Color.white;
+        PosicionarHUD(imagemRoundWinArte.rectTransform, 0f, 0f, 780f, 436f);
+        imagemRoundWinArte.transform.SetAsLastSibling();
+
+        // O número faz parte de cada PNG; só o nome precisa ser texto.
+        if (textoRoundWin != null) textoRoundWin.gameObject.SetActive(false);
+        if (textoRoundWinTitulo != null) textoRoundWinTitulo.gameObject.SetActive(false);
+        PosicionarHUD(textoRoundWinNome.rectTransform, 0f, -158f, 420f, 54f);
+        textoRoundWinNome.fontSize = 36f;
+        textoRoundWinNome.enableAutoSizing = true;
+        textoRoundWinNome.fontSizeMin = 25f;
+        textoRoundWinNome.alignment = TextAlignmentOptions.Center;
+        textoRoundWinNome.transform.SetAsLastSibling();
+        AtualizarArteRound();
+    }
+
+    void AtualizarArteRound()
+    {
+        if (imagemRoundWinArte == null) return;
+        if (imagemRoundWinEmpate != null)
+            imagemRoundWinEmpate.enabled = ultimoRoundEmpatado && imagemRoundWinEmpate.sprite != null;
+        imagemRoundWinArte.enabled = !ultimoRoundEmpatado;
+        if (ultimoRoundEmpatado) return;
+
+        string idioma = LanguageManager.Instance != null &&
+            LanguageManager.Instance.CurrentLanguage == LanguageManager.Language.English
+            ? "en" : "pt";
+        string caminho = "RoundWin/" + idioma + "_round_" + Mathf.Clamp(numeroUltimoRound, 1, 5);
+        Texture2D textura = Resources.Load<Texture2D>(caminho);
+        Sprite sprite = textura != null
+            ? Sprite.Create(textura, new Rect(0f, 0f, textura.width, textura.height),
+                new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect)
+            : Resources.Load<Sprite>(caminho);
+        imagemRoundWinArte.sprite = sprite;
+        imagemRoundWinArte.enabled = sprite != null;
     }
 
     void MostrarControlesTemporariamente()
@@ -540,16 +686,28 @@ public class GameManagerLuta : MonoBehaviour
 
     IEnumerator RotinaMostrarControles()
     {
-        if (controlesP1 != null) controlesP1.gameObject.SetActive(true);
-        if (controlesP2 != null) controlesP2.gameObject.SetActive(true);
+        AlternarControles(true);
 
         if (!manterControlesVisiveis)
         {
             yield return new WaitForSeconds(tempoExibirControles);
-
-            if (controlesP1 != null) controlesP1.gameObject.SetActive(false);
-            if (controlesP2 != null) controlesP2.gameObject.SetActive(false);
+            AlternarControles(false);
         }
+    }
+
+    void AlternarControles(bool visiveis)
+    {
+        AlternarControle(controlesP1, "ArteControlesP1", visiveis);
+        AlternarControle(controlesP2, "ArteControlesP2", visiveis);
+    }
+
+    static void AlternarControle(TextMeshProUGUI texto, string nomeArte, bool visivel)
+    {
+        if (texto == null) return;
+        Transform arte = texto.transform.parent != null
+            ? texto.transform.parent.Find(nomeArte) : null;
+        if (arte != null) arte.gameObject.SetActive(visivel);
+        texto.gameObject.SetActive(visivel);
     }
 
     void AtualizarTextoRound()
@@ -1019,9 +1177,7 @@ public class GameManagerLuta : MonoBehaviour
                 : "Making mistakes is part of learning.";
 
         if (nome.IndexOf("Diego", System.StringComparison.OrdinalIgnoreCase) >= 0)
-            return portugues
-                ? "Compartilhar conhecimento faz todos crescerem."
-                : "Sharing knowledge helps everyone grow.";
+            return EscolherFrase(portugues ? FRASES_DIEGO_VITORIA_PT : FRASES_DIEGO_VITORIA_EN);
 
         return portugues
             ? "Aprender abre novas possibilidades."
@@ -1042,9 +1198,7 @@ public class GameManagerLuta : MonoBehaviour
                 : "No one won. There is still more to learn from this fight.";
 
         if (nome.IndexOf("Diego", System.StringComparison.OrdinalIgnoreCase) >= 0)
-            return portugues
-                ? "Foi igual para os dois. Vamos decidir na próxima!"
-                : "We were evenly matched. Let's settle it next time!";
+            return EscolherFrase(portugues ? FRASES_DIEGO_EMPATE_PT : FRASES_DIEGO_EMPATE_EN);
 
         if (nome.IndexOf("Renata", System.StringComparison.OrdinalIgnoreCase) >= 0)
             return portugues
@@ -1054,6 +1208,11 @@ public class GameManagerLuta : MonoBehaviour
         return portugues
             ? "Ficou tudo igual. Quem sabe na próxima?"
             : "It's a tie. Maybe next time?";
+    }
+
+    private static string EscolherFrase(string[] frases)
+    {
+        return frases[Random.Range(0, frases.Length)];
     }
 
     IEnumerator SelecionarBotaoNoProximoFrame(GameObject botao)
@@ -1071,24 +1230,14 @@ public class GameManagerLuta : MonoBehaviour
     {
         if (painelRoundWin == null) return;
 
-        var lm = LanguageManager.Instance;
-
-        // Texto 1 — "VENCEDOR" / "WINNER" (ou "EMPATE")
-        string titulo;
-        if (string.IsNullOrEmpty(nomeVencedor))
-            titulo = lm != null ? lm.GetText("ROUND_DRAW") : "Empate";
-        else
-            titulo = lm != null ? lm.GetText("ROUND_VENCEDOR") : "VENCEDOR";
-
-        if (textoRoundWinTitulo != null)
-        {
-            textoRoundWinTitulo.text = titulo;
-        }
+        ultimoRoundEmpatado = string.IsNullOrEmpty(nomeVencedor);
+        numeroUltimoRound = round;
+        AtualizarTextoPainelRound();
 
         // Texto 2 — "Nome - P1" ou "Nome - P2"
         if (textoRoundWinNome != null)
         {
-            textoRoundWinNome.fontSize = 64f;
+            textoRoundWinNome.fontSize = 32f;
             if (string.IsNullOrEmpty(nomeVencedor) || vencedorObj == null)
             {
                 textoRoundWinNome.text = "";
@@ -1103,11 +1252,24 @@ public class GameManagerLuta : MonoBehaviour
         }
 
         // Campo legado
-        if (textoRoundWin != null)
-            textoRoundWin.text = titulo;
-
         painelRoundWin.SetActive(true);
         DefinirImagemEmpate(painelRoundWin, string.IsNullOrEmpty(nomeVencedor));
+        AtualizarArteRound();
+    }
+
+    void AtualizarTextoPainelRound()
+    {
+        string titulo = ultimoRoundEmpatado
+            ? TextoHUD("ROUND_DRAW_TITLE", "RODADA EMPATADA")
+            : TextoHUD("ROUND_LABEL", "Rodada").ToUpperInvariant() + " " + numeroUltimoRound;
+        if (textoRoundWinTitulo != null)
+        {
+            textoRoundWinTitulo.text = titulo;
+            textoRoundWinTitulo.gameObject.SetActive(ultimoRoundEmpatado);
+        }
+        if (textoRoundWin != null && ultimoRoundEmpatado)
+            textoRoundWin.text = titulo;
+        AtualizarArteRound();
     }
 
     IEnumerator ProximoRoundDepois(float tempoEspera)

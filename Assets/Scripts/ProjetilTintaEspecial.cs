@@ -21,6 +21,7 @@ public class ProjetilTintaEspecial : MonoBehaviour
     private Rigidbody2D corpo;
     private int dano;
     private bool impactou;
+    private Color corTinta;
     private float alturaDosPes;
     private float metadeAlturaVisual;
 
@@ -34,7 +35,7 @@ public class ProjetilTintaEspecial : MonoBehaviour
         Vector3 posicao = lutador.ObterPosicaoCintura() + new Vector3(direcao * 0.65f, 0.2f, -0.05f);
         CriarInterno(lutador, oponente, posicao,
             new Vector2(direcao * Mathf.Max(0f, dados.velocidadeProjetilTinta),
-                dados.impulsoVerticalProjetilTinta), 3f);
+                dados.impulsoVerticalProjetilTinta), dados.danoEspecial, 3f);
     }
 
     public static void CriarQueda(LutadorController2D lutador, LutadorController2D oponente, Vector3 posicao)
@@ -43,15 +44,17 @@ public class ProjetilTintaEspecial : MonoBehaviour
             return;
 
         // O ultimate solta a mesma bola, mas sem nenhum impulso lateral ou vertical.
-        CriarInterno(lutador, oponente, posicao, Vector2.zero, 5f);
+        CriarInterno(lutador, oponente, posicao, Vector2.zero,
+            lutador.dadosPersonagem.danoBolaUltimate, 5f);
     }
 
     private static void CriarInterno(LutadorController2D lutador, LutadorController2D oponente,
-        Vector3 posicao, Vector2 velocidadeInicial, float tempoVida)
+        Vector3 posicao, Vector2 velocidadeInicial, int dano, float tempoVida)
     {
         DadosPersonagem dados = lutador.dadosPersonagem;
         GameObject objeto = new GameObject("BolaDeTinta_Renata");
         objeto.transform.position = posicao;
+        objeto.transform.localScale = Vector3.one * 1.35f;
 
         SpriteRenderer visual = objeto.AddComponent<SpriteRenderer>();
         visual.sprite = dados.spriteProjetilTinta != null ? dados.spriteProjetilTinta : ObterSpritePadrao();
@@ -72,7 +75,8 @@ public class ProjetilTintaEspecial : MonoBehaviour
         projetil.origem = lutador;
         projetil.alvo = oponente;
         projetil.corpo = corpo;
-        projetil.dano = dados.danoEspecial;
+        projetil.dano = dano;
+        projetil.corTinta = visual.color;
         projetil.alturaDosPes = lutador.spriteRenderer != null
             ? lutador.spriteRenderer.bounds.min.y : lutador.transform.position.y;
         projetil.metadeAlturaVisual = visual.bounds.extents.y;
@@ -92,6 +96,8 @@ public class ProjetilTintaEspecial : MonoBehaviour
         if (proximaAltura - metadeAlturaVisual <= alturaDosPes)
         {
             impactou = true;
+            ManchasTintaRenata.AplicarNoChao(new Vector3(transform.position.x, alturaDosPes + 0.02f, transform.position.z),
+                corTinta, origem != null ? origem.spriteRenderer : null);
             Destroy(gameObject);
         }
     }
@@ -102,6 +108,8 @@ public class ProjetilTintaEspecial : MonoBehaviour
             if (ativos[i] != null)
                 Destroy(ativos[i].gameObject);
         ativos.Clear();
+
+        ManchasTintaRenata.LimparTodas();
     }
 
     private void OnTriggerEnter2D(Collider2D outro)
@@ -118,7 +126,10 @@ public class ProjetilTintaEspecial : MonoBehaviour
             impactou = true;
             if (!alvo.EstaMorto())
             {
-                alvo.ReceberDano(dano);
+                // Aplica antes do dano: se este golpe encerrar o round,
+                // TravarLutador remove a mancha imediatamente.
+                ManchasTintaRenata.Aplicar(alvo, transform.position, corTinta);
+                alvo.ReceberDano(dano, origem);
             }
             Destroy(gameObject);
         }
