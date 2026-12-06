@@ -21,9 +21,9 @@ MonoBehaviour:
   forcaPulo: 12
   danoAtaque: 10
   alcanceAtaque: 2.5
-  custoAtaque: 5
+  custoAtaque: 1
   alcanceAtaqueFollowThrough: 1.2
-  danoEspecial: 25
+  danoEspecial: 20
   alcanceEspecial: 5.5
   tipoGastoEspecial: 2
   custoEspecial: 25
@@ -40,11 +40,12 @@ MonoBehaviour:
   intervaloRachaduras: 0.5
   multiplicadorDanoRachadura: 1.5
   duracaoHitboxRachadura: 0.2
-  danoUltimate: 50
+  danoUltimate: 60
   quantidadePulsosRaioUltimate: 1
   alcanceUltimate: 3
   tipoUsoUltimate: 1
   usaPaletaTintaUltimate: 1
+  danoBolaUltimate: 4
   framesPaletaUltimate:
   - {fileID: 3367428129314821105, guid: 413bbd3e2534f624a995bc6b1801878b, type: 3}
   - {fileID: 2803287904992296979, guid: 03dfb41d30dd052439f53a46cca56637, type: 3}
@@ -148,6 +149,11 @@ MonoBehaviour:
   somEspecial: {fileID: 8300000, guid: 5a44e266eb0e4f909825e4574a0c6c07, type: 3}
   somUltimate: {fileID: 8300000, guid: 072630947a9b069488ec1ff42ce40dc7, type: 3}
   somHit: {fileID: 8300000, guid: b8e6e10f548e0d54b9532f73369a07d2, type: 3}
+  somImpactoFogo: {fileID: 0}
+  somAoPegarFogo: {fileID: 8300000, guid: ba4312a0698cee2469f56d04836ebe95, type: 3}
+  somHitBloqueado: {fileID: 8300000, guid: c1e3c15362c8c8344b0428121a11eff4, type: 3}
+  somImpactoRachadura: {fileID: 0}
+  somQuebraFrascoCarriero: {fileID: 0}
   somMorte: {fileID: 8300000, guid: b8e6e10f548e0d54b9532f73369a07d2, type: 3}
   somPassos: {fileID: 8300000, guid: ca0356d99355ac14f89529231a913271, type: 3}
   somPulo: {fileID: 0}

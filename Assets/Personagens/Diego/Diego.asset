@@ -21,9 +21,9 @@ MonoBehaviour:
   forcaPulo: 12
   danoAtaque: 10
   alcanceAtaque: 2.5
-  custoAtaque: 5
+  custoAtaque: 1
   alcanceAtaqueFollowThrough: 1.2
-  danoEspecial: 25
+  danoEspecial: 15
   alcanceEspecial: 2.5
   tipoGastoEspecial: 2
   custoEspecial: 25
@@ -128,9 +128,14 @@ MonoBehaviour:
   fpsDeath: 8
   somAtaqueInicio: {fileID: 8300000, guid: 6208c7de16a47db49ba008b0b11688a1, type: 3}
   somAtaqueImpacto: {fileID: 8300000, guid: 072630947a9b069488ec1ff42ce40dc7, type: 3}
-  somEspecial: {fileID: 0}
+  somEspecial: {fileID: 8300000, guid: ba4312a0698cee2469f56d04836ebe95, type: 3}
   somUltimate: {fileID: 0}
   somHit: {fileID: 8300000, guid: b8e6e10f548e0d54b9532f73369a07d2, type: 3}
+  somImpactoFogo: {fileID: 8300000, guid: a6c9090a70acd2f428cd9080bbc00158, type: 3}
+  somAoPegarFogo: {fileID: 8300000, guid: ba4312a0698cee2469f56d04836ebe95, type: 3}
+  somHitBloqueado: {fileID: 8300000, guid: c1e3c15362c8c8344b0428121a11eff4, type: 3}
+  somImpactoRachadura: {fileID: 0}
+  somQuebraFrascoCarriero: {fileID: 0}
   somMorte: {fileID: 0}
   somPassos: {fileID: 8300000, guid: ca0356d99355ac14f89529231a913271, type: 3}
   somPulo: {fileID: 0}
