@@ -1,4 +1,4 @@
- <div align="center">
+<div align="center">
 
 # 🥊 THE LAST TEACHER
 
@@ -16,21 +16,23 @@ Um jogo de luta 2D em pixel art inspirado no cotidiano escolar. Escolha seu luta
 
 <table align="center">
   <tr>
+    <th>Diego</th>
+    <th>Jamanta</th>
+    <th>Renata</th>
+    <th>Carriero</th>
+  </tr>
+  <tr>
     <td align="center">
-      <img src="Assets/Personagens/Diego/Sprites/Idle/dieg%C3%A3o_idle_1.png" height="300" alt="Diego">
-      <br><strong>DIEGO</strong>
+      <img src="docs/previews/diego-idle.gif" width="220" alt="Diego em animação idle">
     </td>
     <td align="center">
-      <img src="Assets/Personagens/Jamanta/Sprites/Idle/jamanta_idle_1.png" height="300" alt="Jamanta">
-      <br><strong>JAMANTA</strong>
+      <img src="docs/previews/jamanta-idle.gif" width="220" alt="Jamanta em animação idle">
     </td>
     <td align="center">
-      <img src="Assets/Personagens/Renata/Sprites/Idle/renata_idle_1.png" height="300" alt="Renata">
-      <br><strong>RENATA</strong>
+      <img src="docs/previews/renata-idle.gif" width="220" alt="Renata em animação idle">
     </td>
     <td align="center">
-      <img src="Assets/Personagens/Carriero/Idle/carriero_idle_1.png" height="300" alt="Carriero">
-      <br><strong>CARRIERO</strong>
+      <img src="docs/previews/carriero-idle.gif" width="220" alt="Carriero em animação idle">
     </td>
   </tr>
 </table>
@@ -47,7 +49,7 @@ Um jogo de luta 2D em pixel art inspirado no cotidiano escolar. Escolha seu luta
 
 - **Jogador vs. CPU:** enfrente a inteligência artificial com três níveis de dificuldade.
 - **Jogador vs. Jogador:** desafie outra pessoa em um duelo local.
-- **CPU vs. CPU:** acompanhe dois adversários controlados pela inteligência artificial.
+- **CPU vs. CPU:** acompanhe dois bots disputando uma luta.
 
 ## ✨ Destaques
 
