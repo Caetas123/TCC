@@ -39,7 +39,7 @@ public class SomBotaoUI : MonoBehaviour, ISelectHandler, IPointerEnterHandler,
 
     private bool PodeInteragir()
     {
-        return botao != null && botao.interactable && gameObject.activeInHierarchy;
+        return botao != null && botao.IsActive() && botao.IsInteractable();
     }
 
     private void AoClicar()

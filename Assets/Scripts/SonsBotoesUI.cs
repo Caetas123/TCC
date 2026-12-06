@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -14,6 +15,7 @@ public class SonsBotoesUI : MonoBehaviour
     private GameObject ultimoClicado;
     private float tempoUltimaSelecao = -1f;
     private float tempoUltimoClique = -1f;
+    private readonly List<GameObject> paineisModais = new List<GameObject>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Inicializar()
@@ -51,6 +53,7 @@ public class SonsBotoesUI : MonoBehaviour
 
     private void AoCarregarCena(Scene cena, LoadSceneMode modo)
     {
+        paineisModais.Clear();
         RegistrarBotoes();
     }
 
@@ -69,7 +72,7 @@ public class SonsBotoesUI : MonoBehaviour
         Button[] botoes = FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (Button botao in botoes)
         {
-            if (botao == null)
+            if (botao == null || botao.GetComponentInParent<Canvas>(true) == null)
                 continue;
 
             SomBotaoUI som = botao.GetComponent<SomBotaoUI>();
@@ -81,7 +84,7 @@ public class SonsBotoesUI : MonoBehaviour
 
     public static void TocarSelecao(GameObject botao)
     {
-        if (instancia == null || instancia.configuracao == null || botao == null)
+        if (instancia == null || instancia.configuracao == null || !instancia.PodeTocarPara(botao))
             return;
 
         float agora = Time.unscaledTime;
@@ -95,7 +98,7 @@ public class SonsBotoesUI : MonoBehaviour
 
     public static void TocarClique(GameObject botao)
     {
-        if (instancia == null || instancia.configuracao == null || botao == null)
+        if (instancia == null || instancia.configuracao == null || !instancia.PodeTocarPara(botao))
             return;
 
         float agora = Time.unscaledTime;
@@ -105,6 +108,48 @@ public class SonsBotoesUI : MonoBehaviour
         instancia.ultimoClicado = botao;
         instancia.tempoUltimoClique = agora;
         instancia.Tocar(instancia.configuracao.somClicar, instancia.configuracao.volumeClicar);
+    }
+
+    public static void RegistrarModal(GameObject painel)
+    {
+        if (instancia == null || painel == null)
+            return;
+
+        instancia.paineisModais.Remove(painel);
+        instancia.paineisModais.Add(painel);
+    }
+
+    public static void RemoverModal(GameObject painel)
+    {
+        if (instancia != null && painel != null)
+            instancia.paineisModais.Remove(painel);
+    }
+
+    private bool PodeTocarPara(GameObject alvo)
+    {
+        if (alvo == null)
+            return false;
+
+        Button botao = alvo.GetComponent<Button>();
+        if (botao == null || !botao.IsActive() || !botao.IsInteractable() ||
+            botao.GetComponentInParent<Canvas>() == null)
+            return false;
+
+        // O último painel aberto recebe o foco. Botões atrás dele não devem
+        // emitir áudio, mesmo quando ainda são alcançados por raycast/navegação.
+        for (int i = paineisModais.Count - 1; i >= 0; i--)
+        {
+            GameObject painel = paineisModais[i];
+            if (painel == null || !painel.activeInHierarchy)
+            {
+                paineisModais.RemoveAt(i);
+                continue;
+            }
+
+            return alvo.transform.IsChildOf(painel.transform);
+        }
+
+        return true;
     }
 
     private void Tocar(AudioClip clip, float volume)
