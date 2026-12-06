@@ -24,8 +24,7 @@ using UnityEngine;
 ///     apertados 60x por segundo.
 ///
 /// ── Filosofia de dificuldade ──────────────────────────────────────────────
-/// Dificuldade NÃO reduz a frequência de ataque nem enfraquece o personagem.
-/// Todos os níveis mantêm pressão constante — o que muda é:
+/// Todos os níveis continuam buscando combate. A dificuldade ajusta:
 ///   • tempo de reação (o quanto ela demora pra responder)
 ///   • imprecisão (ataca fora de alcance, atrasa o bloqueio) — ou seja, ela ERRA
 ///     AGINDO MAL, não ficando parada. Ausência de ação parece bug; ação ruim
@@ -66,6 +65,8 @@ public class AIControllerLuta : MonoBehaviour
     [Header("Perfil — sobrescrito pelo PlayerPrefs")]
     public PerfilIA    perfilIA    = PerfilIA.Equilibrado;
     public DificuldadeIA dificuldadeIA = DificuldadeIA.Facil;
+
+    [SerializeField] private bool registrarDiagnostico;
 
     // ── Distâncias (derivadas do alcance REAL do personagem) ──────────────
     // Multiplicadores vêm do perfil; as distâncias finais são calculadas em
@@ -125,10 +126,17 @@ public class AIControllerLuta : MonoBehaviour
     private float cronometroCombo;        // janela para segundo hit do combo
     private float cronometroEvasao;
     private float limiteEsperaCombo;
+    private float cronometroRecuperacaoOfensiva;
+    private bool lutadorEstavaAtacando;
+    private const float FATOR_MOVIMENTO_IA = 0.68f;
+    private float proximaAvaliacaoObjeto;
+    private float prazoBuscaObjeto;
+    private ObjetoInterativoLuta objetoPlanejado;
 
     // ── Estado comportamental ─────────────────────────────────────────────
     private EstadoComportamento estadoAtual = EstadoComportamento.Aproximar;
     private float movimentoAtual = 0f;
+    private bool ajustandoEspaco;
     private bool emFinta = false;
     private float direcaoFinta = 0f;
     private float cronometroFintaAcao;
@@ -143,13 +151,10 @@ public class AIControllerLuta : MonoBehaviour
     private bool  comboSegundoHitPendente = false;
 
     // Leitura de padrão: guarda as últimas ações do oponente pra detectar repetição
-    private struct AcaoOponente
-    {
-        public LutadorController2D.EstadoAnim tipo;
-        public float distancia;
-    }
-    private System.Collections.Generic.List<AcaoOponente> historicoOponente = new System.Collections.Generic.List<AcaoOponente>();
+    private readonly MemoriaCombateIA memoriaOponente = new MemoriaCombateIA();
     private LutadorController2D.EstadoAnim ultimoEstadoOponenteObservado = LutadorController2D.EstadoAnim.Idle;
+    private bool avisoDadosInvalidosEmitido;
+    private bool avisoAlcanceInvalidoEmitido;
 
     // Janela de punição: fica "aberta" logo que o oponente termina uma animação de ataque
     private bool  oponenteEstavaAtacando = false;
@@ -198,6 +203,7 @@ public class AIControllerLuta : MonoBehaviour
 
         estadoAtual = EstadoComportamento.Aproximar;
         ReiniciarCronometroDecisao();
+        cronometroAcao = Random.Range(tempoReacaoMin, tempoReacaoMax);
 
         // Desfasagem inicial aleatória — no modo CVC as duas IAs começam no mesmo frame
         // com os mesmos parâmetros; sem isso elas decidiriam em lockstep, sempre no mesmo
@@ -205,6 +211,7 @@ public class AIControllerLuta : MonoBehaviour
         cronometroDecisao += Random.Range(0f, 0.25f);
 
         tempoUltimaTrocaDeDano = Time.time;
+        AgendarPrimeiraAvaliacaoObjeto();
 
         if (oponente != null)
             vidaAnteriorOponente = oponente.vidaAtual;
@@ -212,6 +219,14 @@ public class AIControllerLuta : MonoBehaviour
 
     void Update()
     {
+        // O GameManager pode ligar os oponentes depois do Start da IA. Uma troca
+        // real de adversário inicia uma memória de partida nova.
+        if (lutador == null) lutador = GetComponent<LutadorController2D>();
+        if (lutador != null && lutador.oponente != null && oponente != lutador.oponente)
+        {
+            oponente = lutador.oponente;
+            ResetarParaNovaPartida();
+        }
         if (!iaAtiva || lutador == null || oponente == null) return;
         if (Time.timeScale == 0f) return;
         if (lutador.EstaMorto())  { lutador.IA_LimparComandos(); return; }
@@ -232,8 +247,33 @@ public class AIControllerLuta : MonoBehaviour
         cronometroEstado           -= Time.deltaTime;
         cronometroCombo            -= Time.deltaTime;
         cronometroEvasao           -= Time.deltaTime;
+        cronometroRecuperacaoOfensiva -= Time.deltaTime;
+        if (!PodeDefenderComEnergia()) cronometroDefesa = 0f;
+
+        bool atacandoAgora = lutador.EstaAtacando();
+        if (lutadorEstavaAtacando && !atacandoAgora)
+        {
+            float esperaMin = dificuldadeIA == DificuldadeIA.Dificil ? 0.25f :
+                              dificuldadeIA == DificuldadeIA.Medio ? 0.35f : 0.45f;
+            cronometroRecuperacaoOfensiva = Random.Range(esperaMin, esperaMin + 0.2f);
+            if (comboSegundoHitPendente)
+                cronometroCombo = Mathf.Max(cronometroCombo, 0.2f);
+        }
+        lutadorEstavaAtacando = atacandoAgora;
 
         AtualizarMemoria();
+
+        // O especial de salto mantém o lutador ocupado fora da animação de ataque
+        // comum. O controlador descarta inputs nesse estado; a IA também precisa
+        // suspender decisões de botão para não gastar cooldowns sem executar ação.
+        if (lutador.EstaExecutandoHabilidadeUnica())
+        {
+            comboSegundoHitPendente = false;
+            emFinta = false;
+            cronometroDefesa = 0f;
+            lutador.IA_LimparComandos();
+            return;
+        }
 
         // ── CAMADA 1 — PENSAR: escolhe o estado (baixa frequência) ────────
         if (cronometroDecisao <= 0f)
@@ -244,6 +284,15 @@ public class AIControllerLuta : MonoBehaviour
 
         // ── CAMADA 2 — MOVER: recalculado TODO frame ──────────────────────
         AtualizarMovimentoDoEstado();
+        if (objetoPlanejado != null)
+        {
+            if (!PodeContinuarBuscaObjeto()) objetoPlanejado = null;
+            else
+            {
+                float diferencaX = objetoPlanejado.transform.position.x - lutador.transform.position.x;
+                movimentoAtual = Mathf.Abs(diferencaX) > 0.8f ? Mathf.Sign(diferencaX) : 0f;
+            }
+        }
         // Uma tentativa por intervalo de reação. Sortear a cada frame fazia
         // o bloqueio tender a 100% em monitores com FPS alto.
         if (usaEvasao && cronometroEvasao <= 0f)
@@ -256,11 +305,8 @@ public class AIControllerLuta : MonoBehaviour
         bool acaoSolicitadaNesteCiclo = false;
         if (cronometroAcao <= 0f)
         {
-            // A IA usa um objeto disponível no alcance antes de escolher um
-            // golpe comum. A mesma animação e o mesmo reset valem para PvC/CvC.
-            acaoSolicitadaNesteCiclo = (!ComprometidaComBloqueio() &&
-                ObjetoInterativoLuta.TentarUsoPelaIA(lutador)) || ExecutarAcoesDoEstado();
-            cronometroAcao = Random.Range(tempoReacaoMin, tempoReacaoMax) * 0.6f;
+            acaoSolicitadaNesteCiclo = TentarUsarObjetoComCriterio() || ExecutarAcoesDoEstado();
+            cronometroAcao = Random.Range(tempoReacaoMin, tempoReacaoMax) * 1.15f;
         }
 
         if (lutador.EstaInteragindoComObjeto())
@@ -275,12 +321,12 @@ public class AIControllerLuta : MonoBehaviour
         if (emFinta && cronometroFintaAcao > 0f)
         {
             cronometroFintaAcao -= Time.deltaTime;
-            lutador.IA_DefinirMovimento(direcaoFinta);
+            lutador.IA_DefinirMovimento(direcaoFinta * FATOR_MOVIMENTO_IA);
         }
         else
         {
             emFinta = false;
-            lutador.IA_DefinirMovimento(movimentoAtual);
+            lutador.IA_DefinirMovimento(movimentoAtual * FATOR_MOVIMENTO_IA);
         }
 
         // Defesa contínua
@@ -298,16 +344,22 @@ public class AIControllerLuta : MonoBehaviour
     {
         estadoAtual = EstadoComportamento.Aproximar;
         movimentoAtual = 0f;
+        ajustandoEspaco = false;
         emFinta = false;
         comboSegundoHitPendente = false;
         hitsDoComboAtual = 0;
+        lutadorEstavaAtacando = false;
+        cronometroRecuperacaoOfensiva = 0f;
         cronometroDefesa = cronometroAtaqueCooldown = cronometroEspecialCooldown = 0f;
         cronometroUltimateCooldown = cronometroFintaCooldown = cronometroFintaAcao = 0f;
         cronometroEstado = cronometroCombo = cronometroEvasao = 0f;
-        cronometroAcao = 0f;
+        cronometroAcao = Random.Range(0.15f, 0.45f);
         cronometroDecisao = Random.Range(0.05f, 0.25f);
+        AgendarPrimeiraAvaliacaoObjeto();
+        objetoPlanejado = null;
+        prazoBuscaObjeto = 0f;
         distanciasCalculadas = false;
-        historicoOponente.Clear();
+        // A leitura do padrão pertence à partida, não ao round.
         ultimoEstadoOponenteObservado = LutadorController2D.EstadoAnim.Idle;
         oponenteEstavaAtacando = oponenteEstavaNoAr = false;
         janelaPunicao = janelaAntiAereo = 0f;
@@ -318,6 +370,17 @@ public class AIControllerLuta : MonoBehaviour
         if (lutador != null) lutador.IA_LimparComandos();
     }
 
+    public void ResetarParaNovaPartida()
+    {
+        memoriaOponente.LimparParaNovaPartida();
+        ResetarParaNovoRound();
+    }
+
+    void OnDisable()
+    {
+        if (lutador != null) lutador.IA_LimparComandos();
+    }
+
     // ── Distâncias baseadas no alcance real do personagem ─────────────────
     void CalcularDistancias()
     {
@@ -325,6 +388,16 @@ public class AIControllerLuta : MonoBehaviour
         if (lutador == null || lutador.dadosPersonagem == null) return;
 
         float alcance = lutador.dadosPersonagem.alcanceAtaque;
+        if (float.IsNaN(alcance) || float.IsInfinity(alcance) || alcance <= 0f)
+        {
+            if (!avisoAlcanceInvalidoEmitido)
+            {
+                Debug.LogWarning("[IA] Alcance de ataque inválido; decisão suspensa até corrigir os dados.", this);
+                avisoAlcanceInvalidoEmitido = true;
+            }
+            return;
+        }
+        avisoAlcanceInvalidoEmitido = false;
 
         // A distância de ataque é levemente MENOR que o alcance real, pra que a IA
         // sempre esteja de fato dentro do alcance quando decidir bater — nunca no
@@ -374,8 +447,7 @@ public class AIControllerLuta : MonoBehaviour
                 estadoOponente == LutadorController2D.EstadoAnim.Ultimate ||
                 estadoOponente == LutadorController2D.EstadoAnim.Jump)
             {
-                historicoOponente.Add(new AcaoOponente { tipo = estadoOponente, distancia = lutador.DistanciaDoOponente() });
-                if (historicoOponente.Count > 6) historicoOponente.RemoveAt(0);
+                memoriaOponente.Registrar((int)estadoOponente, lutador.DistanciaDoOponente());
             }
             ultimoEstadoOponenteObservado = estadoOponente;
         }
@@ -384,30 +456,15 @@ public class AIControllerLuta : MonoBehaviour
     // Fração das últimas ações do oponente que repetiram a ação anterior
     float EstimarChanceRepeticao()
     {
-        if (historicoOponente.Count < 3) return 0f;
-
-        int total = 0, repetiu = 0;
-        for (int i = 1; i < historicoOponente.Count; i++)
-        {
-            total++;
-            if (historicoOponente[i].tipo == historicoOponente[i - 1].tipo) repetiu++;
-        }
-        return total > 0 ? (float)repetiu / total : 0f;
+        return memoriaOponente.EstimarChanceRepeticao();
     }
 
     // Distância média em que o oponente costuma atacar/especializar
     float DistanciaTipicaDeAtaque()
     {
-        float soma = 0f; int n = 0;
-        foreach (var acao in historicoOponente)
-        {
-            if (acao.tipo == LutadorController2D.EstadoAnim.Attack || acao.tipo == LutadorController2D.EstadoAnim.Special)
-            {
-                soma += acao.distancia;
-                n++;
-            }
-        }
-        return n > 0 ? soma / n : -1f;
+        return memoriaOponente.DistanciaTipicaDeAtaque(
+            (int)LutadorController2D.EstadoAnim.Attack,
+            (int)LutadorController2D.EstadoAnim.Special);
     }
 
     // Antecipa defesa quando o padrão do oponente é claro e a distância bate com o
@@ -415,6 +472,8 @@ public class AIControllerLuta : MonoBehaviour
     void AvaliarLeituraDePadrao(float distancia)
     {
         if (capacidadeLeitura <= 0f || cronometroDefesa > 0f) return;
+        if (lutador.EstaAtacando() || lutador.EstaLevandoHit()) return;
+        if (!PodeDefenderComEnergia()) return;
 
         float chanceRepeticao = EstimarChanceRepeticao();
         if (chanceRepeticao < 0.5f) return;
@@ -422,6 +481,9 @@ public class AIControllerLuta : MonoBehaviour
         float distanciaTipica = DistanciaTipicaDeAtaque();
         bool distanciaCompativel = distanciaTipica > 0f && Mathf.Abs(distancia - distanciaTipica) < 0.5f;
         if (!distanciaCompativel) return;
+        float alcanceOponente = oponente.dadosPersonagem != null
+            ? oponente.dadosPersonagem.alcanceAtaque : distanciaAtaque;
+        if (distancia > alcanceOponente * 1.2f) return;
 
         if (Random.value < chanceRepeticao * capacidadeLeitura)
             cronometroDefesa = Random.Range(0.25f, 0.45f);
@@ -448,7 +510,17 @@ public class AIControllerLuta : MonoBehaviour
         float vidaPropria     = lutador.vidaAtual;
         float vidaOponente    = oponente.vidaAtual;
         float vidaMaxPropria  = lutador.dadosPersonagem.vidaMax;
-        float vidaMaxOponente = oponente.dadosPersonagem != null ? oponente.dadosPersonagem.vidaMax : 100f;
+        float vidaMaxOponente = oponente.dadosPersonagem != null ? oponente.dadosPersonagem.vidaMax : 0f;
+        if (vidaMaxPropria <= 0f || vidaMaxOponente <= 0f)
+        {
+            if (!avisoDadosInvalidosEmitido)
+            {
+                Debug.LogWarning("[IA] Decisão suspensa: vida máxima ausente ou inválida.", this);
+                avisoDadosInvalidosEmitido = true;
+            }
+            return;
+        }
+        avisoDadosInvalidosEmitido = false;
         float percVidaPropria = vidaPropria  / vidaMaxPropria;
         float percVidaOponente= vidaOponente / vidaMaxOponente;
 
@@ -464,7 +536,8 @@ public class AIControllerLuta : MonoBehaviour
         }
 
         // Prioridade 2: própria vida muito baixa → recuperar/recuar
-        if (percVidaPropria < 0.20f)
+        if (percVidaPropria < 0.20f && lutador.ObterEnergiaNormalizada() < 0.45f &&
+            !EmImpasse() && distancia <= distanciaEngajamento)
         {
             MudarEstado(EstadoComportamento.Recuperar, Random.Range(1.0f, 2.0f));
             return;
@@ -549,6 +622,8 @@ public class AIControllerLuta : MonoBehaviour
 
     void MudarEstado(EstadoComportamento novo, float duracao)
     {
+        if (novo != EstadoComportamento.Pressionar)
+            ajustandoEspaco = false;
         // Sorteia a direção do flanque UMA vez, ao entrar no estado
         if (novo == EstadoComportamento.Flanquear && estadoAtual != EstadoComportamento.Flanquear)
             direcaoFlanque = Random.value > 0.5f ? 1f : -1f;
@@ -576,10 +651,12 @@ public class AIControllerLuta : MonoBehaviour
                 break;
 
             case EstadoComportamento.Pressionar:
+                if (distancia < distanciaAtaque * 0.55f) ajustandoEspaco = true;
+                else if (distancia > distanciaAtaque * 0.75f) ajustandoEspaco = false;
                 if (distancia > distanciaAtaque)
                     movimentoAtual = dir;
-                else if (distancia < distanciaAtaque * 0.55f)
-                    movimentoAtual = recuo; // não deixa ficar colado demais
+                else if (ajustandoEspaco)
+                    movimentoAtual = recuo;
                 else
                     movimentoAtual = 0f;
                 break;
@@ -635,18 +712,36 @@ public class AIControllerLuta : MonoBehaviour
     bool ExecutarAcoesDoEstado()
     {
         if (lutador.dadosPersonagem == null) return false;
+        if (lutador.EstaAtacando() || lutador.EstaLevandoHit()) return false;
+        if (comboSegundoHitPendente) return false;
 
         float distancia = lutador.DistanciaDoOponente();
         float dir       = DirecaoParaOponente();
         float recuo     = -dir;
 
+        // Em alcance de golpe, deixa o ataque do adversário terminar antes de
+        // iniciar outro. Isso cria momentos claros de defesa e contra-ataque.
+        float alcanceOponente = oponente.dadosPersonagem != null
+            ? oponente.dadosPersonagem.alcanceAtaque : distanciaAtaque;
+        if (oponente.EstaAtacando() && distancia <= alcanceOponente * 1.3f &&
+            janelaPunicao <= 0f)
+        {
+            if (TentarIniciarDefesa(distancia, 0.25f, 0.5f, true)) return true;
+            if (perfilIA != PerfilIA.Agressivo || Random.value < 0.7f) return false;
+        }
+
         // Um único comando ofensivo por ciclo. Antes o bot podia enfileirar
         // ataque + especial + ultimate no mesmo Update; o LutadorController2D
         // processava o ataque primeiro e descartava os demais por já estar em
         // ação ofensiva, embora a IA consumisse os cooldowns dos três.
+        // Durante um recuo ou bloqueio, reserva recursos para uma abertura real.
+        bool abertura = janelaPunicao > 0f || janelaAntiAereo > 0f;
+        bool ofensivaLivre = estadoAtual != EstadoComportamento.Recuar &&
+            estadoAtual != EstadoComportamento.Defender &&
+            estadoAtual != EstadoComportamento.Recuperar;
         if (GerenciarEspecialAlternavel()) return true;
-        if (TentarUltimateSeVale(distancia)) return true;
-        if (TentarEspecialSeVale(distancia)) return true;
+        if ((ofensivaLivre || abertura) && TentarUltimateSeVale(distancia)) return true;
+        if ((ofensivaLivre || abertura) && TentarEspecialSeVale(distancia)) return true;
 
         switch (estadoAtual)
         {
@@ -665,25 +760,15 @@ public class AIControllerLuta : MonoBehaviour
 
             case EstadoComportamento.Recuar:
                 // Ataca se o oponente entrar no alcance mesmo recuando
-                if (distancia <= distanciaAtaque && Random.value < chanceAtaqueBase * 0.7f)
-                    if (TentarAtacarSeNoAlcance(distancia)) return true;
-                if (Random.value < chanceDefesaBase * multDefesa)
-                {
-                    cronometroDefesa = Random.Range(0.2f, 0.5f);
-                    return true;
-                }
-                return false;
+                if (distancia <= distanciaAtaque &&
+                    TentarAtacarSeNoAlcance(distancia, 0.7f)) return true;
+                return TentarIniciarDefesa(distancia, 0.2f, 0.5f, true);
 
             case EstadoComportamento.Defender:
                 // Contra-ataca na abertura do oponente
-                if (distancia <= distanciaAtaque && Random.value < chanceAtaqueBase)
-                    if (TentarAtacarSeNoAlcance(distancia)) return true;
-                if (Random.value < chanceDefesaBase * multDefesa)
-                {
-                    cronometroDefesa = Random.Range(0.3f, 0.8f);
-                    return true;
-                }
-                return false;
+                if (distancia <= distanciaAtaque && (abertura || !oponente.EstaAtacando()) &&
+                    TentarAtacarSeNoAlcance(distancia, 0.85f)) return true;
+                return TentarIniciarDefesa(distancia, 0.3f, 0.7f, false);
 
             case EstadoComportamento.Flanquear:
                 if (usaFinta && cronometroFintaCooldown <= 0f && Random.value < chanceFintaBase * 1.5f)
@@ -700,12 +785,7 @@ public class AIControllerLuta : MonoBehaviour
 
                 // Se o oponente está atacando e estamos no alcance dele, bloqueia —
                 // o zoneador não come golpe de graça enquanto espera.
-                if (oponente.EstaAtacando() && distancia <= distanciaAtaque * 1.2f
-                    && Random.value < Mathf.Max(chanceDefesaBase * multDefesa, capacidadeLeitura * 0.7f))
-                {
-                    cronometroDefesa = Random.Range(0.25f, 0.5f);
-                    return true;
-                }
+                if (TentarIniciarDefesa(distancia, 0.25f, 0.5f, true)) return true;
 
                 // Poke ocasional pra não virar estátua e forçar reação do oponente
                 if (usaFinta && cronometroFintaCooldown <= 0f && Random.value < chanceFintaBase)
@@ -720,12 +800,7 @@ public class AIControllerLuta : MonoBehaviour
                 return false;
 
             case EstadoComportamento.Recuperar:
-                if (Random.value < chanceDefesaBase * multDefesa * 1.4f)
-                {
-                    cronometroDefesa = Random.Range(0.4f, 0.9f);
-                    return true;
-                }
-                return false;
+                return TentarIniciarDefesa(distancia, 0.4f, 0.7f, true);
         }
 
         return false;
@@ -742,12 +817,97 @@ public class AIControllerLuta : MonoBehaviour
     // sair, porque o personagem ainda estava travado defendendo.
     bool ComprometidaComBloqueio() => cronometroDefesa > 0f;
 
-    bool TentarAtacarSeNoAlcance(float distancia)
+    void AgendarPrimeiraAvaliacaoObjeto()
+    {
+        proximaAvaliacaoObjeto = Time.time + Random.Range(2f, 3.5f);
+    }
+
+    bool TentarUsarObjetoComCriterio()
+    {
+        if (objetoPlanejado != null)
+        {
+            if (!PodeContinuarBuscaObjeto()) { objetoPlanejado = null; return false; }
+            if (!ObjetoInterativoLuta.TentarUsoPelaIA(lutador, objetoPlanejado)) return false;
+            objetoPlanejado = null;
+            cronometroRecuperacaoOfensiva = Mathf.Max(cronometroRecuperacaoOfensiva, 0.35f);
+            return true;
+        }
+
+        if (comboSegundoHitPendente || cronometroRecuperacaoOfensiva > 0f)
+            return false;
+        if (Time.time < proximaAvaliacaoObjeto) return false;
+        proximaAvaliacaoObjeto = Time.time + Random.Range(3f, 5f);
+
+        if (ComprometidaComBloqueio() || lutador.EstaAtacando() ||
+            lutador.EstaLevandoHit() || !lutador.PodeInteragirComObjeto()) return false;
+
+        float distancia = lutador.DistanciaDoOponente();
+        float alcanceOponente = oponente.dadosPersonagem != null
+            ? oponente.dadosPersonagem.alcanceAtaque : distanciaAtaque;
+
+        // O objeto continua disponível: a situação apenas muda a prioridade.
+        // Distância e recuperação do oponente favorecem o arremesso; uma ameaça
+        // corpo a corpo reduz a chance de iniciar a animação naquele momento.
+        float prioridade = perfilIA == PerfilIA.Defensivo ? 0.48f :
+                           perfilIA == PerfilIA.Agressivo ? 0.3f : 0.4f;
+        if (distancia > distanciaAtaque * 1.3f) prioridade += 0.22f;
+        if (oponente.EstaLevandoHit() || janelaPunicao > 0f) prioridade += 0.22f;
+        if (oponente.EstaAtacando() && distancia <= alcanceOponente * 1.25f)
+            prioridade -= 0.25f;
+        if (distancia <= distanciaAtaque && !oponente.EstaLevandoHit())
+            prioridade -= 0.12f;
+        if (dificuldadeIA == DificuldadeIA.Dificil) prioridade += 0.08f;
+        if (Random.value > Mathf.Clamp01(prioridade)) return false;
+
+        objetoPlanejado = ObjetoInterativoLuta.EncontrarObjetoParaIA(lutador, 6f);
+        if (objetoPlanejado == null) return false;
+        prazoBuscaObjeto = Time.time + 1.8f;
+        if (!ObjetoInterativoLuta.TentarUsoPelaIA(lutador, objetoPlanejado)) return false;
+        objetoPlanejado = null;
+        cronometroRecuperacaoOfensiva = Mathf.Max(cronometroRecuperacaoOfensiva, 0.35f);
+        return true;
+    }
+
+    bool PodeContinuarBuscaObjeto()
+    {
+        if (objetoPlanejado == null || !objetoPlanejado.DisponivelParaIA(lutador) ||
+            Time.time > prazoBuscaObjeto || !lutador.PodeInteragirComObjeto() ||
+            ComprometidaComBloqueio()) return false;
+        float distancia = lutador.DistanciaDoOponente();
+        float alcanceOponente = oponente.dadosPersonagem != null
+            ? oponente.dadosPersonagem.alcanceAtaque : distanciaAtaque;
+        return !(oponente.EstaAtacando() && distancia <= alcanceOponente * 1.5f);
+    }
+
+    bool PodeDefenderComEnergia()
     {
         if (lutador.dadosPersonagem == null) return false;
+        float custo = lutador.dadosPersonagem.custoDefesa;
+        return custo <= 0f || lutador.energiaAtual >= custo * 0.5f;
+    }
+
+    bool TentarIniciarDefesa(float distancia, float minimo, float maximo, bool exigeAtaque)
+    {
         if (ComprometidaComBloqueio()) return false;
+        if (!PodeDefenderComEnergia() || (exigeAtaque && !oponente.EstaAtacando()))
+            return false;
+        float alcance = oponente.dadosPersonagem != null
+            ? oponente.dadosPersonagem.alcanceAtaque : distanciaAtaque;
+        if (distancia > alcance * 1.2f) return false;
+        if (Random.value >= chanceDefesaBase * multDefesa) return false;
+        cronometroDefesa = Random.Range(minimo, maximo);
+        return true;
+    }
+
+    bool TentarAtacarSeNoAlcance(float distancia, float pesoChance = 1f)
+    {
+        if (lutador.dadosPersonagem == null) return false;
+        if (lutador.EstaExecutandoHabilidadeUnica()) return false;
+        if (ComprometidaComBloqueio()) return false;
+        if (cronometroRecuperacaoOfensiva > 0f) return false;
         if (cronometroAtaqueCooldown > 0f) return false;
         if (lutador.EstaAtacando() || lutador.EstaLevandoHit()) return false;
+        if (!lutador.IA_PodeUsarAtaque()) return false;
 
         float alcance = lutador.dadosPersonagem.alcanceAtaque;
 
@@ -769,7 +929,8 @@ public class AIControllerLuta : MonoBehaviour
         // destrava lutas CVC em que os dois lados ficam se olhando.
         bool forcandoPorImpasse = EmImpasse();
 
-        if (!aproveitandoAbertura && !forcandoPorImpasse && Random.value > chanceAtaqueBase) return false;
+        if (!aproveitandoAbertura && !forcandoPorImpasse &&
+            Random.value > chanceAtaqueBase * pesoChance) return false;
 
         lutador.IA_SolicitarAtaque();
         cronometroAtaqueCooldown = cooldownAtaque;
@@ -800,9 +961,9 @@ public class AIControllerLuta : MonoBehaviour
 
         // Especial alternável não entra em combo como um golpe normal — é
         // liga/desliga, gerenciado à parte (ver GerenciarEspecialAlternavel).
-        bool especialGlobal = lutador.dadosPersonagem.spriteRachadura != null;
+        bool especialDispensaAlcance = EspecialDispensaAlcanceDoOponente();
         if (!lutador.TemEspecialAlternavel()
-            && (especialGlobal || distancia <= lutador.dadosPersonagem.alcanceEspecial)
+            && (especialDispensaAlcance || distancia <= lutador.dadosPersonagem.alcanceEspecial)
             && cronometroEspecialCooldown <= 0f
             && lutador.IA_PodeUsarEspecial()
             && !DevoGuardarEnergiaParaUltimate()
@@ -813,7 +974,8 @@ public class AIControllerLuta : MonoBehaviour
             encadeou = true;
         }
         else if (distancia <= lutador.dadosPersonagem.alcanceAtaque
-                 && cronometroAtaqueCooldown <= 0f)
+                 && cronometroAtaqueCooldown <= 0f
+                 && lutador.IA_PodeUsarAtaque())
         {
             lutador.IA_SolicitarAtaque();
             cronometroAtaqueCooldown = cooldownAtaque;
@@ -879,6 +1041,10 @@ public class AIControllerLuta : MonoBehaviour
 
         if (devesEstarAtiva != ativo)
         {
+            if (ComprometidaComBloqueio()) return false;
+            float custoAtivacao = lutador.dadosPersonagem.custoAtivarEspecialAlternavel *
+                lutador.dadosPersonagem.energiaMax / 100f;
+            if (!ativo && lutador.energiaAtual < custoAtivacao) return false;
             lutador.IA_SolicitarEspecial();
             // Cooldown mais curto que o de um especial normal — é só um toggle,
             // não uma animação de golpe — mas ainda evita ligar/desligar em ticks
@@ -890,9 +1056,18 @@ public class AIControllerLuta : MonoBehaviour
         return false;
     }
 
+    // O salto cria rachaduras a partir do próprio lutador; o especial do Carriero
+    // prepara/consome um efeito nele mesmo. Nenhum dos dois exige alvo próximo.
+    bool EspecialDispensaAlcanceDoOponente()
+    {
+        return lutador.dadosPersonagem.spriteRachadura != null ||
+               lutador.dadosPersonagem.usaEspecialCarriero;
+    }
+
     bool TentarEspecialSeVale(float distancia)
     {
         if (lutador.dadosPersonagem == null) return false;
+        if (cronometroRecuperacaoOfensiva > 0f) return false;
         // Especial alternável (ex: espada em chamas do Diego) é gerenciado à
         // parte, por postura (ver GerenciarEspecialAlternavel) — não por "vale a
         // pena castar agora", já que não é um golpe único, é um liga/desliga.
@@ -900,8 +1075,8 @@ public class AIControllerLuta : MonoBehaviour
         if (ComprometidaComBloqueio()) return false;
         if (lutador.EstaAtacando() || lutador.EstaLevandoHit()) return false;
 
-        bool especialGlobal = lutador.dadosPersonagem.spriteRachadura != null;
-        if (!especialGlobal && distancia > lutador.dadosPersonagem.alcanceEspecial) return false;
+        if (!EspecialDispensaAlcanceDoOponente() &&
+            distancia > lutador.dadosPersonagem.alcanceEspecial) return false;
         if (cronometroEspecialCooldown > 0f) return false;
         if (!lutador.IA_PodeUsarEspecial()) return false;
         if (DevoGuardarEnergiaParaUltimate()) return false;
@@ -934,6 +1109,7 @@ public class AIControllerLuta : MonoBehaviour
     bool TentarUltimateSeVale(float distancia)
     {
         if (lutador.dadosPersonagem == null) return false;
+        if (cronometroRecuperacaoOfensiva > 0f) return false;
         if (ComprometidaComBloqueio()) return false;
         if (lutador.EstaAtacando() || lutador.EstaLevandoHit()) return false;
         // O ultimate de raio único (ex: Jamanta) atravessa a tela inteira — não é
@@ -942,7 +1118,8 @@ public class AIControllerLuta : MonoBehaviour
         // do personagem, só quando por acaso já estava perto.
         bool ultimateGlobal = lutador.dadosPersonagem.spriteRaioUltimate != null ||
                               lutador.dadosPersonagem.spriteLavaUltimate != null ||
-                              lutador.dadosPersonagem.usaPaletaTintaUltimate;
+                              lutador.dadosPersonagem.usaPaletaTintaUltimate ||
+                              lutador.dadosPersonagem.usaUltimateFrascosCarriero;
         if (!ultimateGlobal && distancia > lutador.dadosPersonagem.alcanceUltimate) return false;
         if (cronometroUltimateCooldown > 0f) return false;
         if (!lutador.IA_PodeUsarUltimate()) return false;
@@ -961,9 +1138,12 @@ public class AIControllerLuta : MonoBehaviour
         if (oponente == null) return;
         if (!oponente.EstaAtacando()) return;
         if (cronometroDefesa > 0f) return;
+        if (lutador.EstaAtacando() || lutador.EstaLevandoHit()) return;
 
         float distancia = lutador.DistanciaDoOponente();
-        if (distancia > distanciaAtaque * 1.3f) return;
+        float alcanceOponente = oponente.dadosPersonagem != null
+            ? oponente.dadosPersonagem.alcanceAtaque : distanciaAtaque;
+        if (distancia > alcanceOponente * 1.3f) return;
 
         // A imprecisão atrasa/perde a reação defensiva em vez de anulá-la sempre —
         // nas dificuldades baixas ela tenta bloquear, só que tarde demais às vezes.
@@ -976,7 +1156,7 @@ public class AIControllerLuta : MonoBehaviour
         // e personalidade são eixos separados: ele é agressivo, não cego.
         float chanceBloqueio = Mathf.Max(chanceDefesaBase * multDefesa, capacidadeLeitura * 0.7f);
 
-        if (r < chanceBloqueio)
+        if (r < chanceBloqueio && PodeDefenderComEnergia())
             cronometroDefesa = Random.Range(0.25f, 0.55f);
         else if (r < chanceBloqueio + chanceRecuoBase)
         {
@@ -1045,7 +1225,8 @@ public class AIControllerLuta : MonoBehaviour
         }
         dificuldadeIA = (DificuldadeIA)dificuldade;
 
-        Debug.Log($"[IA] {(ehP1 ? "P1" : "P2")} — Perfil: {perfilIA} | Dificuldade: {dificuldadeIA}");
+        if (registrarDiagnostico)
+            Debug.Log($"[IA] {(ehP1 ? "P1" : "P2")} — Perfil: {perfilIA} | Dificuldade: {dificuldadeIA}", this);
     }
 
     // ── Aplicar parâmetros do perfil ──────────────────────────────────────
@@ -1111,11 +1292,9 @@ public class AIControllerLuta : MonoBehaviour
     }
 
     // ── Aplicar parâmetros de dificuldade ─────────────────────────────────
-    // REGRA: dificuldade não corta a frequência de ataque nem enfraquece o
-    // personagem. Todos os níveis mantêm pressão — muda o tempo de reação, a
-    // imprecisão (erro visível e punível), a leitura tática e os recursos
-    // avançados. Era o empilhamento de nerfs multiplicativos (chance × precisão
-    // × erro × ignorar decisão) que fazia o Fácil atacar ~1x a cada 10 segundos.
+    // Todos os níveis mantêm iniciativa. A dificuldade altera reação,
+    // imprecisão, leitura tática e recursos avançados; a pequena pausa após
+    // cada golpe também deixa o ritmo mais claro para quem acompanha a luta.
     void AplicarDificuldade()
     {
         switch (dificuldadeIA)
