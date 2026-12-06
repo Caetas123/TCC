@@ -201,6 +201,8 @@ public class LanguageManager : MonoBehaviour
             { "CHAR_STYLE",          "Estilo" },
             { "CHAR_MELEE_DESC",     "Golpe direto de curta distância." },
             { "CHAR_SPECIAL_DESC",   "Habilidade especial com efeito único." },
+            { "CHAR_CARRIERO_SPECIAL_DESC", "Sorteia Fogo, Lentidão ou Fraqueza. Acerte um ataque básico para aplicar ao rival por 8 s: Fogo queima; Lentidão reduz velocidade em 30%; Fraqueza reduz dano em 30%. Ou aperte Especial novamente para beber sem gastar energia: por 8 s, Fogo acelera a recarga de energia; Lentidão vira +30% de velocidade; Fraqueza vira +30% de dano." },
+            { "CHAR_CARRIERO_ULTIMATE_DESC", "Arremessa três frascos: Fogo, Lentidão e Fraqueza. Acerto direto causa dano e aplica o efeito por 12 s; perto da queda, apenas o efeito." },
             { "CHAR_ULTIMATE_DESC",  "Golpe máximo para virar a luta." },
             { "CHAR_DEFENSE_DESC",   "Reduz o dano recebido enquanto estiver ativa." },
             { "CHAR_BURNING_SWORD_DESC", "Espada em chamas: ativa queimação nos golpes." },
@@ -243,6 +245,8 @@ public class LanguageManager : MonoBehaviour
             { "ARENA_TITLE",          "ARENA DO JOGO" },
             { "ARENA_1",              "Quadra da Escola" },
             { "ARENA_2",              "Sala de Aula" },
+            { "ARENA_3",              "Corredor da Escola" },
+            { "ARENA_4",              "Entrada do Pátio" },
             { "ARENA_SELECIONE_AVISO","Selecione uma arena" },
 
             // ── Tempo e rounds ────────────────────────────────────────────
@@ -276,11 +280,19 @@ public class LanguageManager : MonoBehaviour
             { "ROUND_WIN",      "ganhou" },
             { "ROUND_VENCEDOR", "VENCEDOR" },
             { "ROUND_DRAW",     "Empate" },
+            { "ROUND_WON_TITLE", "VENCEU A RODADA" },
+            { "ROUND_DRAW_TITLE", "RODADA EMPATADA" },
+            { "HUD_MOVE", "MOVER" },
+            { "HUD_DEFEND", "DEFENDER" },
+            { "HUD_ATTACK", "ATAQUE" },
+            { "HUD_SPECIAL", "ESPECIAL" },
+            { "HUD_ULTIMATE", "ULTIMATE" },
 
             // ── Créditos ──────────────────────────────────────────────────
             { "CREDITOS_DEV", "DESENVOLVEDORES" },
             { "CREDITOS_DIS", "DESIGNER" },
             { "CREDITOS_CON", "CONCEITOS" },
+            { "CREDITOS_QA", "CONTROLE DE QUALIDADE" },
         };
 
         en = new Dictionary<string, string>()
@@ -389,6 +401,8 @@ public class LanguageManager : MonoBehaviour
             { "CHAR_STYLE",          "Style" },
             { "CHAR_MELEE_DESC",     "A direct short-range strike." },
             { "CHAR_SPECIAL_DESC",   "A special ability with a unique effect." },
+            { "CHAR_CARRIERO_SPECIAL_DESC", "Rolls Fire, Slowness or Weakness. Land a basic attack to apply it to the opponent for 8 s: Fire burns; Slowness cuts movement speed by 30%; Weakness cuts attack damage by 30%. Or press Special again to drink at no extra energy cost: for 8 s, Fire boosts energy recovery; Slowness becomes +30% speed; Weakness becomes +30% attack damage." },
+            { "CHAR_CARRIERO_ULTIMATE_DESC", "Throws three flasks: Fire, Slowness and Weakness. A direct hit deals damage and applies its effect for 12 s; landing nearby applies only the effect." },
             { "CHAR_ULTIMATE_DESC",  "A finishing move that can turn the fight." },
             { "CHAR_DEFENSE_DESC",   "Reduces received damage while active." },
             { "CHAR_BURNING_SWORD_DESC", "Flaming sword: applies burn with attacks." },
@@ -431,6 +445,8 @@ public class LanguageManager : MonoBehaviour
             { "ARENA_TITLE",           "GAME ARENA" },
             { "ARENA_1",               "School Court" },
             { "ARENA_2",               "The Classroom" },
+            { "ARENA_3",               "School Hallway" },
+            { "ARENA_4",               "Courtyard Entrance" },
             { "ARENA_SELECIONE_AVISO", "Select an arena" },
 
             // ── Tempo e rounds ────────────────────────────────────────────
@@ -464,11 +480,19 @@ public class LanguageManager : MonoBehaviour
             { "ROUND_WIN",      "won" },
             { "ROUND_VENCEDOR", "WINNER" },
             { "ROUND_DRAW",     "Draw" },
+            { "ROUND_WON_TITLE", "WON ROUND" },
+            { "ROUND_DRAW_TITLE", "ROUND DRAW" },
+            { "HUD_MOVE", "MOVE" },
+            { "HUD_DEFEND", "DEFEND" },
+            { "HUD_ATTACK", "ATTACK" },
+            { "HUD_SPECIAL", "SPECIAL" },
+            { "HUD_ULTIMATE", "ULTIMATE" },
 
             // ── Créditos ──────────────────────────────────────────────────
             { "CREDITOS_DEV", "DEVELOPERS" },
             { "CREDITOS_DIS", "DESIGNER" },
             { "CREDITOS_CON", "CONCEPTS" },
+            { "CREDITOS_QA", "QUALITY ASSURANCE" },
         };
     }
 }

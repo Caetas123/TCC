@@ -13,9 +13,6 @@ public sealed class UIResponsiveLayout : MonoBehaviour
 {
     [SerializeField] private Vector2 referenceResolution = new Vector2(1920f, 1080f);
 
-    private const float ProporcaoMinimaParaLargura = 4f / 3f;
-    private const float ProporcaoReferencia = 16f / 9f;
-
     private CanvasScaler scaler;
     private RectTransform areaSegura;
     private int larguraAnterior;
@@ -96,11 +93,11 @@ public sealed class UIResponsiveLayout : MonoBehaviour
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
 
         float proporcaoTela = Mathf.Max(1f, Screen.width) / Mathf.Max(1f, Screen.height);
-        float transicao = Mathf.InverseLerp(
-            ProporcaoMinimaParaLargura,
-            ProporcaoReferencia,
-            proporcaoTela);
-        scaler.matchWidthOrHeight = Mathf.SmoothStep(0f, 1f, transicao);
+        float proporcaoReferencia = referenceResolution.x / referenceResolution.y;
+        // A área de design precisa caber inteira: em telas estreitas a largura
+        // limita a escala; em telas largas, a altura. Misturar as duas escalas
+        // fazia as bordas de painéis e HUDs saírem da tela em 16:10.
+        scaler.matchWidthOrHeight = proporcaoTela <= proporcaoReferencia ? 0f : 1f;
 
         if (areaSegura != null)
         {

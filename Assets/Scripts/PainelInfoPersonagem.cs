@@ -217,12 +217,13 @@ public class PainelInfoPersonagem : MonoBehaviour
             return;
         }
 
-        // O botão FECHAR também precisa aceitar o ataque configurado do jogador
-        // que está navegando no modal, não apenas o Submit padrão (Enter).
+        bool fecharTemFoco = botaoFechar != null && EventSystem.current != null
+            && EventSystem.current.currentSelectedGameObject == botaoFechar.gameObject;
+        // A navegação automática da tela de seleção fica desligada; confirmações
+        // no modal precisam ser tratadas aqui para Enter e ataque configurado.
         if (botaoFechar != null
-            && UIInputUtility.WasPlayerConfirmPressed()
-            && EventSystem.current != null
-            && EventSystem.current.currentSelectedGameObject == botaoFechar.gameObject)
+            && fecharTemFoco
+            && (UIInputUtility.WasPlayerConfirmPressed() || UIInputUtility.WasSubmitPressed()))
         {
             Fechar();
             return;
@@ -240,12 +241,12 @@ public class PainelInfoPersonagem : MonoBehaviour
                 UIFocusUtility.Select(botoesAcoes[(int)acaoAtual].gameObject);
                 proximaNavegacao = Time.unscaledTime + 0.18f;
             }
-            else if (UIInputUtility.WasNavigateLeftPressed())
+            else if (!fecharTemFoco && UIInputUtility.WasNavigateLeftPressed())
             {
                 SelecionarAcao((AcaoInfo)(((int)acaoAtual + botoesAcoes.Length - 1) % botoesAcoes.Length));
                 proximaNavegacao = Time.unscaledTime + 0.18f;
             }
-            else if (UIInputUtility.WasNavigateRightPressed())
+            else if (!fecharTemFoco && UIInputUtility.WasNavigateRightPressed())
             {
                 SelecionarAcao((AcaoInfo)(((int)acaoAtual + 1) % botoesAcoes.Length));
                 proximaNavegacao = Time.unscaledTime + 0.18f;
@@ -281,7 +282,10 @@ public class PainelInfoPersonagem : MonoBehaviour
         dadosAtuais = dados;
         aberto = true;
         if (overlay != null)
+        {
             overlay.SetActive(true);
+            SonsBotoesUI.RegistrarModal(overlay);
+        }
         if (botaoFechar != null)
         {
             botaoFechar.interactable = true;
@@ -296,20 +300,22 @@ public class PainelInfoPersonagem : MonoBehaviour
     {
         aberto = false;
         if (overlay != null)
+        {
             overlay.SetActive(false);
+            SonsBotoesUI.RemoverModal(overlay);
+        }
 
         // O preview do raio desloca temporariamente o personagem para baixo.
         // Restaura a posição salva para o próximo ataque não herdar esse ajuste.
         if (dadosAtuais != null && imagemPreview != null)
             RestaurarTransformacaoPersonagemDaHierarquia();
 
+        UIFocusUtility.ClearSelection();
         if (telaSelecao != null)
             telaSelecao.RestaurarFocoAposModal();
 
         if (inicializado)
             AtualizarBotoesInfo();
-
-        UIFocusUtility.ClearSelection();
     }
 
     void AtualizarTextosIdioma()
@@ -755,7 +761,7 @@ public class PainelInfoPersonagem : MonoBehaviour
         float valorPrincipal = ObterDanoGrafico();
         float maiorDano = Mathf.Max(1f, Mathf.Max(
             dadosAtuais.danoAtaque,
-            Mathf.Max(dadosAtuais.danoEspecial, dadosAtuais.danoUltimate)));
+            Mathf.Max(ObterDanoEspecialGrafico(), ObterDanoUltimateGrafico())));
         float maiorValorPrincipal = acaoAtual == AcaoInfo.Defesa ? 1f : maiorDano;
         float velocidadeAcao = ObterVelocidadeGrafico();
         float maiorVelocidade = Mathf.Max(1f, Mathf.Max(
@@ -805,15 +811,9 @@ public class PainelInfoPersonagem : MonoBehaviour
         switch (acaoAtual)
         {
             case AcaoInfo.Especial:
-                // Cada rachadura usa o multiplicador configurado para ela;
-                // assim o gráfico não subestima o especial da Jamanta.
-                return dadosAtuais.danoEspecial *
-                    (dadosAtuais.spriteRachadura != null
-                        ? Mathf.Max(1f, dadosAtuais.multiplicadorDanoRachadura)
-                        : 1f);
+                return ObterDanoEspecialGrafico();
             case AcaoInfo.Ultimate:
-                return dadosAtuais.usaPaletaTintaUltimate
-                    ? dadosAtuais.danoEspecial : dadosAtuais.danoUltimate;
+                return ObterDanoUltimateGrafico();
             case AcaoInfo.Defesa:
                 // Defesa não causa dano: o primeiro indicador passa a mostrar
                 // a porcentagem de bloqueio configurada para ela.
@@ -821,6 +821,26 @@ public class PainelInfoPersonagem : MonoBehaviour
             default:
                 return dadosAtuais.danoAtaque;
         }
+    }
+
+    float ObterDanoEspecialGrafico()
+    {
+        if (dadosAtuais.spriteRachadura != null)
+            return Mathf.RoundToInt(dadosAtuais.danoEspecial * dadosAtuais.multiplicadorDanoRachadura)
+                * 3f;
+        return dadosAtuais.danoEspecial;
+    }
+
+    float ObterDanoUltimateGrafico()
+    {
+        if (dadosAtuais.usaUltimateFrascosCarriero)
+            return dadosAtuais.danoDiretoFrascoCarriero * 3f +
+                dadosAtuais.danoQueimacaoPorSegundo * 12f;
+        if (dadosAtuais.usaPaletaTintaUltimate)
+            return dadosAtuais.danoBolaUltimate * 15f;
+        if (dadosAtuais.spriteRaioUltimate != null)
+            return dadosAtuais.danoUltimate * Mathf.Max(1, dadosAtuais.quantidadePulsosRaioUltimate);
+        return dadosAtuais.danoUltimate;
     }
 
     float ObterVelocidadeGrafico()
@@ -1535,7 +1555,9 @@ public class PainelInfoPersonagem : MonoBehaviour
         {
             case AcaoInfo.Especial:
                 nomeAcao = Traduzir("CHAR_SPECIAL", "ESPECIAL");
-                textoAcao = dadosAtuais.especialAlternavelComQueimadura
+                textoAcao = dadosAtuais.usaEspecialCarriero
+                    ? Traduzir("CHAR_CARRIERO_SPECIAL_DESC", "Sorteia Fogo, Lentidão ou Fraqueza. Acerte um ataque básico para aplicar ao rival por 8 s: Fogo queima; Lentidão reduz velocidade em 30%; Fraqueza reduz dano em 30%. Ou aperte Especial novamente para beber sem gastar energia: por 8 s, Fogo acelera a recarga de energia; Lentidão vira +30% de velocidade; Fraqueza vira +30% de dano.")
+                    : dadosAtuais.especialAlternavelComQueimadura
                     ? Traduzir("CHAR_BURNING_SWORD_DESC", "Espada em chamas: ativa queimação nos golpes.")
                     : dadosAtuais.spriteRachadura != null
                         ? Traduzir("CHAR_CRACK_DESC", "Controle de área: salto + rachadura no chão.")
@@ -1544,7 +1566,9 @@ public class PainelInfoPersonagem : MonoBehaviour
 
             case AcaoInfo.Ultimate:
                 nomeAcao = Traduzir("CHAR_ULTIMATE", "ULTIMATE");
-                textoAcao = dadosAtuais.usaPaletaTintaUltimate
+                textoAcao = dadosAtuais.usaUltimateFrascosCarriero
+                    ? Traduzir("CHAR_CARRIERO_ULTIMATE_DESC", "Arremessa três frascos: Fogo, Lentidão e Fraqueza. Acerto direto causa dano e aplica o efeito por 12 s; perto da queda, apenas o efeito.")
+                    : dadosAtuais.usaPaletaTintaUltimate
                     ? Traduzir("CHAR_PALETTE_DESC", "Paleta acompanha o rival e derrama tinta por 30 segundos.")
                     : dadosAtuais.spriteLavaUltimate != null
                     ? Traduzir("CHAR_LAVA_DESC", "Espada cravada: lava no ponto de impacto.")

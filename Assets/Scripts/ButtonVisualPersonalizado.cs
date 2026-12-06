@@ -274,7 +274,7 @@ public class ButtonVisualPersonalizado :
         if (imagem == null || botao == null)
             return;
 
-        if (!botao.interactable)
+        if (!botao.IsActive() || !botao.IsInteractable())
         {
             imagem.sprite = normalSprite;
             return;
@@ -300,8 +300,6 @@ public class ButtonVisualPersonalizado :
 
     private bool PodeInteragir()
     {
-        return botao != null &&
-               botao.interactable &&
-               gameObject.activeInHierarchy;
+        return botao != null && botao.IsActive() && botao.IsInteractable();
     }
 }

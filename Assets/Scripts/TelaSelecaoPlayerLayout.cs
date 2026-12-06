@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -64,6 +65,8 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
     [SerializeField] private Sprite spriteBordaP2;
     [Tooltip("Borda azul e vermelha usada quando os dois jogadores estão no mesmo personagem.")]
     [SerializeField] private Sprite spriteBordaDupla;
+    [Tooltip("Moldura amarela do personagem confirmado, inclusive após sorteio.")]
+    [SerializeField] private Sprite spriteBordaSelecionada;
     [Tooltip("Moldura reutilizável de cada slot bloqueado.")]
     [SerializeField] private Sprite fundoSlotBloqueado;
     [Tooltip("Ícone separado que aparece dentro dos slots bloqueados.")]
@@ -153,6 +156,10 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
     private int categoriaFocoP2 = CategoriaPersonagens;
     private int indiceFocoP1;
     private int indiceFocoP2 = 1;
+    private Coroutine sorteioP1;
+    private Coroutine sorteioP2;
+    private int indiceSorteioP1 = -1;
+    private int indiceSorteioP2 = -1;
     private bool idiomaInscrito;
     private readonly Dictionary<string, TextMeshProUGUI> textosTeclasRodape =
         new Dictionary<string, TextMeshProUGUI>();
@@ -340,11 +347,23 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
                 if (!int.TryParse(sufixo, out indice))
                     continue;
 
-                slot.onClick.RemoveAllListeners();
+                // Quatro slots com a mesma distância entre centros. A cena
+                // antiga guardava offsets diferentes e deixava a grade torta.
+                if (indice >= 0 && indice < 4)
+                    Posicionar(slot.transform as RectTransform,
+                        new Vector2(-372f + 248f * indice, -23f), new Vector2(225f, 205f));
+
+                // Os botões já presentes na cena podem guardar listeners
+                // persistentes da seleção antiga. O evento novo garante que
+                // um clique atualize somente o lado ativo.
+                slot.onClick = new Button.ButtonClickedEvent();
                 int indiceCapturado = indice;
                 slot.onClick.AddListener(() =>
                 {
+                    CancelarSorteio(ladoAtivo);
                     tela.SelecionarPersonagemPublicamente(ladoAtivo, indiceCapturado);
+                    if (ladoAtivo == 1) { categoriaFocoP1 = CategoriaPersonagens; indiceFocoP1 = indiceCapturado; }
+                    else { categoriaFocoP2 = CategoriaPersonagens; indiceFocoP2 = indiceCapturado; }
                     if (tela.ObterIndiceSelecionadoPublicamente(1) >= 0 &&
                         tela.ObterIndiceSelecionadoPublicamente(2) < 0)
                         ladoAtivo = 2;
@@ -371,7 +390,7 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         if (botao == null)
             return;
 
-        botao.onClick.RemoveAllListeners();
+        botao.onClick = new Button.ButtonClickedEvent();
         botao.onClick.AddListener(() => ladoAtivo = lado);
     }
 
@@ -682,13 +701,15 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         if (lado == 1) visualRandomP1 = visual;
         else visualRandomP2 = visual;
 
-        botao.onClick.RemoveAllListeners();
+        botao.onClick = new Button.ButtonClickedEvent();
         botao.onClick.AddListener(() =>
         {
             ladoAtivo = lado;
-            tela.SortearPersonagemPublicamente(lado);
-            AtualizarVisual();
+            IniciarSorteio(lado);
         });
+
+        Transform legendaExistente = botao.transform.Find("LegendaAleatorio");
+        if (legendaExistente != null) legendaExistente.gameObject.SetActive(false);
 
         PosicionarBotaoAleatorio(cartao, lado);
         // O cartão possui uma área de clique grande; o botão aleatório precisa
@@ -834,8 +855,51 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
 
             float x = -larguraTotal * 0.5f + larguraSlotRoster * 0.5f +
                       indice * (larguraSlotRoster + espacamentoRoster);
-            CriarSlotPersonagem(roster, indice, x);
+            if (!DuplicarSlotAnterior(roster, indice))
+                CriarSlotPersonagem(roster, indice, x);
         }
+    }
+
+    private bool DuplicarSlotAnterior(Transform pai, int indice)
+    {
+        if (indice < 1)
+            return false;
+
+        Transform modelo = pai.Find("SlotPersonagem" + (indice - 1));
+        if (modelo == null || modelo.Find("BordaP2") == null)
+            return false;
+
+        GameObject copia = Instantiate(modelo.gameObject, pai, false);
+        copia.name = "SlotPersonagem" + indice;
+        RectTransform rectModelo = modelo as RectTransform;
+        RectTransform rectCopia = copia.GetComponent<RectTransform>();
+        Transform penultimo = pai.Find("SlotPersonagem" + (indice - 2));
+        float distancia = penultimo != null
+            ? rectModelo.anchoredPosition.x - ((RectTransform)penultimo).anchoredPosition.x
+            : larguraSlotRoster + espacamentoRoster;
+        rectCopia.anchoredPosition = rectModelo.anchoredPosition + Vector2.right * distancia;
+
+        Transform rosto = copia.transform.Find("RostoSlot" + (indice - 1));
+        if (rosto != null)
+        {
+            rosto.name = "RostoSlot" + indice;
+            Image imagem = rosto.GetComponent<Image>();
+            if (imagem != null)
+                imagem.sprite = tela.ObterRostoPersonagemPublicamente(1, indice) ??
+                                tela.ObterRostoPersonagemPublicamente(2, indice);
+        }
+
+        Transform nome = copia.transform.Find("NomeSlot" + (indice - 1));
+        if (nome != null)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying) DestroyImmediate(nome.gameObject);
+            else Destroy(nome.gameObject);
+#else
+            Destroy(nome.gameObject);
+#endif
+        }
+        return true;
     }
 
     private void CriarSlotPersonagem(Transform pai, int indice, float x)
@@ -874,14 +938,13 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         retrato.preserveAspect = true;
         Posicionar(retrato.rectTransform, new Vector2(0f, 15f), new Vector2(150f, 135f));
 
-        TextMeshProUGUI legenda = CriarTexto("NomeSlot" + indice, objeto.transform,
-            tela.ObterNomePersonagemPublicamente(indice), 17f, corTexto);
-        Posicionar(legenda.rectTransform, new Vector2(0f, -78f), new Vector2(190f, 28f));
-
         int indiceCapturado = indice;
         slot.onClick.AddListener(() =>
         {
+            CancelarSorteio(ladoAtivo);
             tela.SelecionarPersonagemPublicamente(ladoAtivo, indiceCapturado);
+            if (ladoAtivo == 1) { categoriaFocoP1 = CategoriaPersonagens; indiceFocoP1 = indiceCapturado; }
+            else { categoriaFocoP2 = CategoriaPersonagens; indiceFocoP2 = indiceCapturado; }
             // Depois de escolher o primeiro lado, o próximo clique no roster
             // fica naturalmente pronto para o segundo. O cartão ainda pode
             // trocar o lado ativo manualmente.
@@ -932,7 +995,7 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         imagem.sprite = CriarSpriteRecortado(fundoRodape, recorteRodapeNormalizado);
         imagem.color = imagem.sprite != null ? Color.white : new Color(0.01f, 0.03f, 0.07f, 0.96f);
         imagem.preserveAspect = false;
-        Posicionar(rodape, new Vector2(0f, -445f), new Vector2(1920f, alturaRodape));
+        Posicionar(rodape, new Vector2(0f, -448f), new Vector2(1920f, alturaRodape));
 
         CriarIndicadorControle(rodape, "A", Traduzir("SELECT_CONFIRM", "CONFIRMAR"),
             new Color(0.05f, 0.82f, 0.43f, 1f), new Vector2(-655f, -49f));
@@ -1245,7 +1308,6 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         DefinirTextoIdioma("PainelP2/LegendaEstiloP2", "SELECT_STYLE_BOT", "ESTILO DO BOT");
         DefinirTextoIdioma("PainelP1/ExplicacaoBotP1", "BOT_OPTIONS_HINT", "ESCOLHA O ESTILO E A DIFICULDADE DO SEU BOT.");
         DefinirTextoIdioma("PainelP2/ExplicacaoBotP2", "BOT_OPTIONS_HINT", "ESCOLHA O ESTILO E A DIFICULDADE DO SEU BOT.");
-
         DefinirTextoIdioma("RodapeControles/ControleA/Legenda", "SELECT_CONFIRM", "CONFIRMAR");
         DefinirTextoIdioma("RodapeControles/ControleB/Legenda", "SELECT_BACK", "VOLTAR");
         DefinirTextoIdioma("RodapeControles/ControleY/Legenda", "SELECT_DETAILS", "DETALHES");
@@ -1308,6 +1370,8 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
             spriteBordaP2 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/bordas_QAz.png");
         if (spriteBordaDupla == null)
             spriteBordaDupla = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/bordas_QDupla.png");
+        if (spriteBordaSelecionada == null)
+            spriteBordaSelecionada = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/bordas_QAm.png");
 #endif
     }
 
@@ -1448,6 +1512,9 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         if (sprite == spriteBordaDupla)
             return new Rect(34f / 1269f, 40f / 1239f, 1195f / 1269f, 1161f / 1239f);
 
+        if (sprite == spriteBordaSelecionada)
+            return new Rect(5f / 199f, 4f / 199f, 189f / 199f, 191f / 199f);
+
         return new Rect(0f, 0f, 1f, 1f);
     }
 
@@ -1456,20 +1523,14 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         for (int i = 0; i < indicesBordasRoster.Count; i++)
         {
             int indice = indicesBordasRoster[i];
-            // A moldura é foco/hover da rota de personagens. Ao ir para I,
-            // dificuldade, estilo ou voltar, ela some; a seleção continua
-            // guardada internamente sem deixar uma borda presa no slot.
-            bool p1NaGrade = categoriaFocoP1 == CategoriaPersonagens;
-            bool p2NaGrade = categoriaFocoP2 == CategoriaPersonagens;
-            bool focoP1 = p1NaGrade && indiceFocoP1 == indice;
-            bool focoP2 = p2NaGrade && indiceFocoP2 == indice;
-
-            // A borda acompanha o foco/seleção de cada jogador na grade. Se
-            // os dois destacarem o mesmo slot, usa a moldura dupla.
-            bool p1 = p1NaGrade &&
-                (tela.ObterIndiceSelecionadoPublicamente(1) == indice || focoP1);
-            bool p2 = p2NaGrade &&
-                (tela.ObterIndiceSelecionadoPublicamente(2) == indice || focoP2);
+            int selecionadoP1 = tela.ObterIndiceSelecionadoPublicamente(1);
+            int selecionadoP2 = tela.ObterIndiceSelecionadoPublicamente(2);
+            int visivelP1 = indiceSorteioP1 >= 0 ? indiceSorteioP1 :
+                categoriaFocoP1 == CategoriaPersonagens ? indiceFocoP1 : selecionadoP1;
+            int visivelP2 = indiceSorteioP2 >= 0 ? indiceSorteioP2 :
+                categoriaFocoP2 == CategoriaPersonagens ? indiceFocoP2 : selecionadoP2;
+            bool p1 = visivelP1 == indice;
+            bool p2 = visivelP2 == indice;
             bool mesmaPersonagem = p1 && p2 && spriteBordaDupla != null;
             if (mesmaPersonagem)
             {
@@ -1481,11 +1542,13 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
             }
             else
             {
-                AplicarSpriteBorda(bordasRosterP2[i], spriteBordaP2);
-                AplicarSpriteBorda(bordasRosterP1[i], spriteBordaP1);
+                AplicarSpriteBorda(bordasRosterP2[i], indiceSorteioP2 == indice && spriteBordaSelecionada != null
+                    ? spriteBordaSelecionada : spriteBordaP2);
+                AplicarSpriteBorda(bordasRosterP1[i], indiceSorteioP1 == indice && spriteBordaSelecionada != null
+                    ? spriteBordaSelecionada : spriteBordaP1);
                 AjustarBordaParaReferencia(bordasRosterP1[i], bordasRosterP2[i]);
                 AplicarVisibilidadeBorda(bordasRosterP1[i], p1);
-                AplicarVisibilidadeBorda(bordasRosterP2[i], p2);
+                AplicarVisibilidadeBorda(bordasRosterP2[i], p2 && !p1);
             }
         }
     }
@@ -1553,8 +1616,80 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
         if (tela == null)
             return;
 
+        CancelarSorteio(lado);
         tela.SelecionarPersonagemPublicamente(lado, indice);
         ladoAtivo = lado;
+        if (lado == 1) { categoriaFocoP1 = CategoriaPersonagens; indiceFocoP1 = indice; }
+        else { categoriaFocoP2 = CategoriaPersonagens; indiceFocoP2 = indice; }
+        AtualizarVisual();
+    }
+
+    private void CancelarSorteio(int lado)
+    {
+        Coroutine rotina = lado == 1 ? sorteioP1 : sorteioP2;
+        if (rotina != null) StopCoroutine(rotina);
+        if (lado == 1) { sorteioP1 = null; indiceSorteioP1 = -1; }
+        else { sorteioP2 = null; indiceSorteioP2 = -1; }
+    }
+
+    private void IniciarSorteio(int lado)
+    {
+        if (tela == null || (lado != 1 && lado != 2)) return;
+        CancelarSorteio(lado);
+        if (!Application.isPlaying)
+        {
+            tela.SortearPersonagemPublicamente(lado);
+            int escolhido = tela.ObterIndiceSelecionadoPublicamente(lado);
+            if (lado == 1) { categoriaFocoP1 = CategoriaPersonagens; indiceFocoP1 = escolhido; }
+            else { categoriaFocoP2 = CategoriaPersonagens; indiceFocoP2 = escolhido; }
+            AtualizarVisual();
+            return;
+        }
+        Coroutine rotina = StartCoroutine(SortearComAnimacao(lado));
+        if (lado == 1) sorteioP1 = rotina;
+        else sorteioP2 = rotina;
+    }
+
+    private IEnumerator SortearComAnimacao(int lado)
+    {
+        List<int> validos = new List<int>();
+        foreach (int indice in indicesRoster)
+            if (!validos.Contains(indice) && tela.ObterCorpoPersonagemPublicamente(indice) != null)
+                validos.Add(indice);
+        if (validos.Count == 0)
+        {
+            CancelarSorteio(lado);
+            yield break;
+        }
+
+        // Cada opção aparece pelo menos duas vezes antes do sorteio real.
+        for (int passo = 0; passo < validos.Count * 2 + 2; passo++)
+        {
+            int indice = validos[passo % validos.Count];
+            if (lado == 1) indiceSorteioP1 = indice;
+            else indiceSorteioP2 = indice;
+            AtualizarCard(lado, lado == 1 ? imagemP1 : imagemP2, lado == 1 ? nomeP1 : nomeP2,
+                lado == 1 ? estiloP1 : estiloP2, lado == 1 ? dificuldadeP1 : dificuldadeP2);
+            AtualizarBordasRoster();
+            yield return new WaitForSecondsRealtime(0.09f + passo * 0.012f);
+        }
+
+        tela.SortearPersonagemPublicamente(lado);
+        int sorteado = tela.ObterIndiceSelecionadoPublicamente(lado);
+        if (lado == 1)
+        {
+            sorteioP1 = null;
+            indiceSorteioP1 = -1;
+            categoriaFocoP1 = CategoriaPersonagens;
+            indiceFocoP1 = sorteado;
+        }
+        else
+        {
+            sorteioP2 = null;
+            indiceSorteioP2 = -1;
+            categoriaFocoP2 = CategoriaPersonagens;
+            indiceFocoP2 = sorteado;
+        }
         AtualizarVisual();
     }
 
@@ -1566,7 +1701,9 @@ public sealed class TelaSelecaoPlayerLayout : MonoBehaviour
             ? categoriaFocoP1 == CategoriaPersonagens
             : categoriaFocoP2 == CategoriaPersonagens;
         int indiceFoco = lado == 1 ? indiceFocoP1 : indiceFocoP2;
-        int indicePreview = estaNoRoster ? indiceFoco : tela.ObterIndiceSelecionadoPublicamente(lado);
+        int indiceSorteio = lado == 1 ? indiceSorteioP1 : indiceSorteioP2;
+        int indicePreview = indiceSorteio >= 0 ? indiceSorteio :
+            estaNoRoster ? indiceFoco : tela.ObterIndiceSelecionadoPublicamente(lado);
         Sprite corpo = indicePreview >= 0
             ? tela.ObterCorpoPersonagemPublicamente(indicePreview)
             : tela.ObterCorpoSelecionadoPublicamente(lado);

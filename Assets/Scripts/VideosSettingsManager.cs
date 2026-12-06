@@ -25,7 +25,10 @@ public class VideoSettingsManager : MonoBehaviour
     private int indiceModoTelaSelecionado  = 0;
     private bool inicializando = false;
     private Camera cameraPrincipal;
-    private Camera cameraFundoBarrasPretas;
+    private Camera cameraComTamanhoOriginal;
+    private float tamanhoOrtograficoOriginal;
+    private SpriteRenderer fundoCenario;
+    private Vector3 escalaFundoOriginal;
     private Coroutine reaplicarApresentacaoCoroutine;
     private int larguraTelaAnterior;
     private int alturaTelaAnterior;
@@ -403,52 +406,60 @@ public class VideoSettingsManager : MonoBehaviour
         float alturaAtual = Mathf.Max(1f, Screen.height > 0 ? Screen.height : resolucao.height);
         float proporcaoTela = larguraAtual / alturaAtual;
 
-        float viewportWidth = 1f;
-        float viewportHeight = 1f;
-
-        // Mantém a área jogável em 16:9. Em ultrawide, as laterais viram
-        // barras pretas; em telas estreitas, as barras ficam em cima/baixo.
-        if (proporcaoTela > ProporcaoDeJogo)
-            viewportWidth = ProporcaoDeJogo / proporcaoTela;
-        else if (proporcaoTela < ProporcaoDeJogo)
-            viewportHeight = proporcaoTela / ProporcaoDeJogo;
-
-        bool usarBarrasPretas = viewportWidth < 0.999f || viewportHeight < 0.999f;
-
-        // Não redimensiona o buffer interno do URP. A GPU usada na build não
-        // suporta alguns formatos de RenderGraph/dynamic resolution; o viewport
-        // centralizado já preserva a proporção sem esse buffer.
-
-        cameraPrincipal.rect = new Rect(
-            (1f - viewportWidth) * 0.5f,
-            (1f - viewportHeight) * 0.5f,
-            viewportWidth,
-            viewportHeight);
-
-        // Limpa de preto a área fora do viewport centralizado.
-        if (cameraFundoBarrasPretas == null)
+        // Ocupa a janela inteira. Em proporções mais estreitas, afasta a câmera
+        // somente o suficiente para manter a largura original da arena visível;
+        // assim não corta as paredes jogáveis nem cria faixas pretas.
+        if (cameraPrincipal != cameraComTamanhoOriginal)
         {
-            GameObject objetoFundo = new GameObject("FundoBarrasPretas");
-            objetoFundo.transform.SetParent(transform, false);
-            cameraFundoBarrasPretas = objetoFundo.AddComponent<Camera>();
-            cameraFundoBarrasPretas.clearFlags = CameraClearFlags.SolidColor;
-            cameraFundoBarrasPretas.backgroundColor = Color.black;
-            cameraFundoBarrasPretas.cullingMask = 0;
-            cameraFundoBarrasPretas.depth = cameraPrincipal.depth - 1f;
-            cameraFundoBarrasPretas.rect = new Rect(0f, 0f, 1f, 1f);
+            cameraComTamanhoOriginal = cameraPrincipal;
+            tamanhoOrtograficoOriginal = cameraPrincipal.orthographicSize;
         }
-
-        cameraFundoBarrasPretas.enabled = usarBarrasPretas;
+        cameraPrincipal.rect = new Rect(0f, 0f, 1f, 1f);
+        if (cameraPrincipal.orthographic)
+            cameraPrincipal.orthographicSize = tamanhoOrtograficoOriginal *
+                Mathf.Max(1f, ProporcaoDeJogo / proporcaoTela);
+        AjustarFundoDaArena();
 
         larguraTelaAnterior = Screen.width;
         alturaTelaAnterior = Screen.height;
 
-        // A UI permanece em ScreenSpaceOverlay para ser renderizada diretamente
-        // na resolução da janela. Forçar todos os Canvas para ScreenSpaceCamera
-        // fazia os textos pixel art passarem pelo buffer escalável da câmera,
-        // deixando a TelaInicial borrada durante a execução.
-        // A resolução, o modo de janela e o buffer da câmera continuam sendo
-        // aplicados normalmente acima.
+        // A UI permanece em ScreenSpaceOverlay para renderizar textos pixel art
+        // na resolução da janela, sem passar pelo buffer da câmera.
+    }
+
+    private void AjustarFundoDaArena()
+    {
+        GameObject objetoFundo = GameObject.Find("background");
+        SpriteRenderer fundo = objetoFundo != null ? objetoFundo.GetComponent<SpriteRenderer>() : null;
+        if (fundo == null || cameraPrincipal == null || !cameraPrincipal.orthographic)
+            return;
+
+        if (fundo != fundoCenario)
+        {
+            fundoCenario = fundo;
+            escalaFundoOriginal = fundo.transform.localScale;
+        }
+
+        // O cenário é decorativo. Restaurar a escala evita acumular aumentos
+        // quando a resolução muda mais de uma vez durante a mesma partida.
+        fundo.transform.localScale = escalaFundoOriginal;
+        Bounds limites = fundo.bounds;
+        float meiaAltura = cameraPrincipal.orthographicSize;
+        float meiaLargura = meiaAltura * cameraPrincipal.aspect;
+        Vector3 centro = cameraPrincipal.transform.position;
+        const float margem = 0.02f;
+        float larguraNecessaria = Mathf.Max(
+            centro.x + meiaLargura - limites.center.x,
+            limites.center.x - (centro.x - meiaLargura)) + margem;
+        float alturaNecessaria = Mathf.Max(
+            centro.y + meiaAltura - limites.center.y,
+            limites.center.y - (centro.y - meiaAltura)) + margem;
+        float fatorX = Mathf.Max(1f, larguraNecessaria / Mathf.Max(limites.extents.x, 0.001f));
+        float fatorY = Mathf.Max(1f, alturaNecessaria / Mathf.Max(limites.extents.y, 0.001f));
+        fundo.transform.localScale = new Vector3(
+            escalaFundoOriginal.x * fatorX,
+            escalaFundoOriginal.y * fatorY,
+            escalaFundoOriginal.z);
     }
 
     private int EncontrarIndiceResolucao(int largura, int altura)

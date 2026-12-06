@@ -576,8 +576,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
             lastClickTimeP1 = new float[n];
             for (int i = 0; i < n; i++)
             {
-                estilosP1[i] = EstiloIA.Equilibrado;
-                dificuldadesP1[i] = DificuldadeIA.Medio;
+                estilosP1[i] = (EstiloIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P1_Estilo_" + i, 1), 0, 2);
+                dificuldadesP1[i] = (DificuldadeIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P1_Dificuldade_" + i, 0), 0, 2);
                 lastClickTimeP1[i] = -10f;
             }
         }
@@ -590,8 +590,8 @@ public class TelaSelecaoPlayer : MonoBehaviour
             lastClickTimeP2 = new float[n];
             for (int i = 0; i < n; i++)
             {
-                estilosP2[i] = EstiloIA.Equilibrado;
-                dificuldadesP2[i] = DificuldadeIA.Medio;
+                estilosP2[i] = (EstiloIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P2_Estilo_" + i, 1), 0, 2);
+                dificuldadesP2[i] = (DificuldadeIA)Mathf.Clamp(PlayerPrefs.GetInt("IA_P2_Dificuldade_" + i, 0), 0, 2);
                 lastClickTimeP2[i] = -10f;
             }
         }
@@ -2407,6 +2407,7 @@ public class TelaSelecaoPlayer : MonoBehaviour
         focoRetornoIA = ObterBotaoPersonagem(lado, index);
         estadoAtual = EstadoTela.ConfiguracaoIA;
         painel.SetActive(true);
+        SonsBotoesUI.RegistrarModal(painel);
 
         dropdownEstilo.ClearOptions();
         dropdownEstilo.AddOptions(new List<string>
@@ -2516,11 +2517,19 @@ public class TelaSelecaoPlayer : MonoBehaviour
         // e ClearSelection() abaixo garante que nada fica "preso" selecionado.
         if (ladoIAConfigAberta == 1)
         {
-            if (painelConfigIAP1 != null) painelConfigIAP1.SetActive(false);
+            if (painelConfigIAP1 != null)
+            {
+                painelConfigIAP1.SetActive(false);
+                SonsBotoesUI.RemoverModal(painelConfigIAP1);
+            }
         }
         else if (ladoIAConfigAberta == 2)
         {
-            if (painelConfigIAP2 != null) painelConfigIAP2.SetActive(false);
+            if (painelConfigIAP2 != null)
+            {
+                painelConfigIAP2.SetActive(false);
+                SonsBotoesUI.RemoverModal(painelConfigIAP2);
+            }
         }
 
         UIFocusUtility.ClearSelection();

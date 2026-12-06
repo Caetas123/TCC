@@ -44,7 +44,13 @@ public class ConfiguracoesManager : MonoBehaviour
             pauseManager.Pausar();
 
         if (painelConfiguracoes != null)
+        {
             painelConfiguracoes.SetActive(true);
+            SonsBotoesUI.RegistrarModal(painelConfiguracoes);
+        }
+
+        if (pauseManager != null)
+            pauseManager.DefinirInteracaoPainelPause(false);
 
         // O painel da luta inicia desativado e pode ser aberto depois que o
         // LanguageManager ja foi criado. Atualiza o rotulo PT/EN no proprio
@@ -108,12 +114,18 @@ public class ConfiguracoesManager : MonoBehaviour
     public void FecharConfiguracoes()
     {
         if (painelConfiguracoes != null)
+        {
             painelConfiguracoes.SetActive(false);
+            SonsBotoesUI.RemoverModal(painelConfiguracoes);
+        }
 
         // Fechar pelo botão ou pelo ESC, vindo da luta, retorna ao pause sem
         // liberar o tempo do jogo.
         if (pauseManager != null && pauseManager.EstaPausado())
+        {
+            pauseManager.DefinirInteracaoPainelPause(true);
             pauseManager.ReabrirPainelPause();
+        }
     }
 
     public bool EstaAberta()
@@ -185,6 +197,7 @@ public class ConfiguracoesManager : MonoBehaviour
         Selectable restaurar = EncontrarSelectable(painelVideo, "BotaoRestaurar");
         Selectable aplicar = EncontrarSelectable(painelVideo, "BotaoAplicar");
         Selectable voltar = EncontrarSelectable(painelVideo, "BotaoVoltarVideo");
+        Selectable voltarPrincipal = EncontrarSelectable(painelPrincipal, "BotaoVoltar");
         Selectable menuVideo = EncontrarSelectable(painelPrincipal, "BotaoVideo");
 
         // A aba de video funciona como uma grade de duas colunas:
@@ -198,11 +211,19 @@ public class ConfiguracoesManager : MonoBehaviour
         // As ligacoes sao fixas para que a escala da tela nao altere a rota.
         DefinirNavegacao(resolucao, menuVideo, modoTela, menuVideo, dropdownHZ);
         DefinirNavegacao(modoTela, resolucao, restaurar, menuVideo, sliderFPS);
-        DefinirNavegacao(restaurar, modoTela, null, voltar, aplicar);
+        DefinirNavegacao(restaurar, modoTela, null, voltarPrincipal, aplicar);
         DefinirNavegacao(dropdownHZ, menuVideo, sliderFPS, resolucao, null);
         DefinirNavegacao(sliderFPS, dropdownHZ, aplicar, modoTela, null);
         DefinirNavegacao(aplicar, sliderFPS, null, restaurar, null);
         DefinirNavegacao(voltar, null, null, null, restaurar);
+
+        if (voltarPrincipal != null)
+        {
+            Navigation navegacaoVoltar = voltarPrincipal.navigation;
+            navegacaoVoltar.mode = Navigation.Mode.Explicit;
+            navegacaoVoltar.selectOnRight = restaurar;
+            voltarPrincipal.navigation = navegacaoVoltar;
+        }
 
         // Ao sair para a coluna de abas, o retorno para Video continua
         // deterministico; ao entrar novamente, a resolucao recebe o foco.

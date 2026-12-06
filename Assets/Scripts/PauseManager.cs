@@ -13,12 +13,16 @@ public class PauseManager : MonoBehaviour
     [Header("Primeiro botão do pause")]
     public GameObject primeiroBotaoPause;
 
+    [Header("Trilha do menu de pause")]
+    [SerializeField] private AudioClip musicaMenuPause;
+
     [Header("Bloqueio automático")]
     [Tooltip("Arraste aqui o GameManagerLuta da cena (opcional — só é usado na cena de luta). Se preenchido, o Esc é ignorado enquanto a luta já tiver terminado ou estiver mostrando a tela de round/vencedor.")]
     public GameManagerLuta gameManagerLuta;
 
     private bool pausado = false;
     private ConfiguracoesManager configuracoesManager;
+    private CanvasGroup grupoPause;
     private readonly List<Renderer> renderizadoresLutadores = new List<Renderer>();
     private readonly List<bool> estadoRenderizadoresLutadores = new List<bool>();
 
@@ -40,7 +44,10 @@ public class PauseManager : MonoBehaviour
         // (inclusive depois de aplicar uma resolução), a próxima cena não pode
         // herdar a física e o cronômetro congelados.
         if (pausado)
+        {
             Time.timeScale = 1f;
+            DefinirMenuPauseAtivo(false);
+        }
     }
 
     void Update()
@@ -80,9 +87,14 @@ public class PauseManager : MonoBehaviour
             return;
 
         if (painelPause != null)
+        {
             painelPause.SetActive(true);
+            SonsBotoesUI.RegistrarModal(painelPause);
+            DefinirInteracaoPainelPause(true);
+        }
 
         OcultarLutadores();
+        DefinirMenuPauseAtivo(true);
         Time.timeScale = 0f;
         pausado = true;
 
@@ -98,7 +110,10 @@ public class PauseManager : MonoBehaviour
         if (painelPause != null)
             painelPause.SetActive(true);
 
+        DefinirInteracaoPainelPause(true);
+
         OcultarLutadores();
+        DefinirMenuPauseAtivo(true);
         Time.timeScale = 0f;
         SelecionarBotaoComAtraso(primeiroBotaoPause);
     }
@@ -106,9 +121,13 @@ public class PauseManager : MonoBehaviour
     public void Continuar()
     {
         if (painelPause != null)
+        {
             painelPause.SetActive(false);
+            SonsBotoesUI.RemoverModal(painelPause);
+        }
 
         RestaurarLutadores();
+        DefinirMenuPauseAtivo(false);
         Time.timeScale = 1f;
         pausado = false;
 
@@ -116,22 +135,47 @@ public class PauseManager : MonoBehaviour
             EventSystem.current.SetSelectedGameObject(null);
     }
 
+    public void DefinirInteracaoPainelPause(bool ativo)
+    {
+        if (painelPause == null)
+            return;
+
+        if (grupoPause == null)
+        {
+            grupoPause = painelPause.GetComponent<CanvasGroup>();
+            if (grupoPause == null)
+                grupoPause = painelPause.AddComponent<CanvasGroup>();
+        }
+
+        grupoPause.interactable = ativo;
+        grupoPause.blocksRaycasts = ativo;
+    }
+
     public void Reiniciar()
     {
+        DefinirMenuPauseAtivo(false);
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     public void VoltarMenu()
     {
+        DefinirMenuPauseAtivo(false);
         Time.timeScale = 1f;
         SceneManager.LoadScene("TelaInicial");
     }
 
     public void VoltarSelecaoPersonagem()
     {
+        DefinirMenuPauseAtivo(false);
         Time.timeScale = 1f;
         SceneManager.LoadScene("SelecaoPlayer");
+    }
+
+    private void DefinirMenuPauseAtivo(bool ativo)
+    {
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.DefinirMenuPauseAtivo(ativo, musicaMenuPause);
     }
 
     public void AbrirConfiguracoes()
@@ -196,7 +240,14 @@ public class PauseManager : MonoBehaviour
     {
         yield return null;
 
+        if (configuracoesManager != null && configuracoesManager.EstaAberta())
+            yield break;
+
         if (EventSystem.current == null || botao == null)
+            yield break;
+
+        Selectable selecionavel = botao.GetComponent<Selectable>();
+        if (selecionavel == null || !selecionavel.IsActive() || !selecionavel.IsInteractable())
             yield break;
 
         EventSystem.current.SetSelectedGameObject(null);

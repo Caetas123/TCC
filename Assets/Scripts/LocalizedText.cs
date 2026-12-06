@@ -41,6 +41,12 @@ public class LocalizedText : MonoBehaviour
         if (text == null) text = GetComponentInChildren<TextMeshProUGUI>(true);
     }
 
+    public void DefinirChave(string novaChave)
+    {
+        key = novaChave;
+        UpdateText();
+    }
+
     void UpdateText()
     {
         // Este método é chamado por OnEnable, por Start e pelo evento de troca de idioma.
