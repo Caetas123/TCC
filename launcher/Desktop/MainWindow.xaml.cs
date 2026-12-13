@@ -136,6 +136,8 @@ public partial class MainWindow : Window
         PlayButton.Content = current is not null && UpdateAvailable
             ? T("Jogar sem atualizar", "Play without updating") : T("Jogar", "Play");
         UpdateButton.Content = current is null ? T("Instalar jogo", "Install game") : T("Atualizar", "Update");
+        PlayButton.Style = (Style)FindResource(UpdateAvailable || current is null ? "QuietButton" : "PrimaryButton");
+        UpdateButton.Style = (Style)(UpdateAvailable ? FindResource("PrimaryButton") : FindResource(typeof(Button)));
         CheckButton.Content = T("Verificar atualizações", "Check for updates");
         RepairButton.Content = T("Verificar e reparar", "Verify and repair");
         CancelButton.Content = T("Cancelar operação", "Cancel operation");
@@ -220,7 +222,7 @@ public partial class MainWindow : Window
             DockPanel.SetDock(dot, Dock.Left);
             row.Children.Add(dot);
             row.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20,
-                FontFamily = FontFamily, Foreground = (Brush)FindResource("Ink") });
+                FontFamily = FontFamily, FontSize = 14, Foreground = (Brush)FindResource("Ink") });
             card.Children.Add(row);
         }
         target.Children.Add(new Border
