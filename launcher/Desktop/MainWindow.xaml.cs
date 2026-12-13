@@ -158,8 +158,8 @@ public partial class MainWindow : Window
         TransferBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
 
         GameVersionLabel.Text = current is null ? ""
-            : T($"Jogo {current.Release.GameVersion}", $"Game {current.Release.GameVersion}");
-        GameVersionBadge.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
+            : T($"Versão do jogo {current.Release.GameVersion}", $"Game version {current.Release.GameVersion}");
+        GameVersionLabel.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
         Status.Text = message ?? "";
         Status.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
         GameActions.Visibility = busy || current is not null || canUpdate || message is not null
@@ -380,13 +380,13 @@ public partial class MainWindow : Window
             return;
         TransferBar.IsIndeterminate = false;
         TransferBar.Value = value.Total == 0 ? 0 : 100d * value.Processed / value.Total;
-        string checkedSize = $"{MiB(value.Processed)} / {MiB(value.Total)} MiB";
-        string transferred = $"{MiB(value.Transferred)} MiB";
+        string checkedSize = $"{Megabytes(value.Processed)} / {Megabytes(value.Total)} MB";
+        string transferred = $"{Megabytes(value.Transferred)} MB";
         RenderStatus(T($"Validados {checkedSize}  ·  Baixados {transferred}",
             $"Verified {checkedSize}  ·  Downloaded {transferred}"));
     });
 
-    private string MiB(long bytes) => (bytes / 1048576d).ToString("N1", CultureInfo.GetCultureInfo(profile.Settings.Language));
+    private string Megabytes(long bytes) => (bytes / 1_000_000d).ToString("N1", CultureInfo.GetCultureInfo(profile.Settings.Language));
 
     private async Task RunAsync(string message, Func<CancellationToken, Task> action)
     {

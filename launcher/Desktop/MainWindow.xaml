@@ -19,10 +19,6 @@
           <Image Source="Media/logo.png" Width="163" Height="61" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="NearestNeighbor"
                  AutomationProperties.Name="The Last Teacher"/>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <Border x:Name="GameVersionBadge" Background="{StaticResource Inset}" BorderBrush="{StaticResource Edge}"
-                    BorderThickness="1" Padding="9,6" Margin="0,0,14,0" Visibility="Collapsed" VerticalAlignment="Center">
-              <TextBlock x:Name="GameVersionLabel" Style="{StaticResource PixelLabel}"/>
-            </Border>
             <TextBlock x:Name="AppVersionLabel" Style="{StaticResource PixelLabel}" Foreground="{StaticResource MutedInk}"
                        Margin="0,0,14,0" VerticalAlignment="Center"/>
             <Button x:Name="SettingsButton" Style="{StaticResource QuietButton}" Click="SettingsClicked"
@@ -76,13 +72,17 @@
           <TextBlock x:Name="Status" Style="{StaticResource SmallText}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
           <ProgressBar x:Name="TransferBar" Height="7" Margin="0,0,0,9" Background="#263B56"
                        Foreground="{StaticResource Accent}" Maximum="100"/>
-          <WrapPanel>
-            <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" MinWidth="136" Visibility="Collapsed"
-                    Margin="0,0,6,3" Click="UpdateClicked"/>
-            <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"
-                    VerticalAlignment="Center" Margin="0,0,6,3" Click="PlayClicked"/>
-            <Button x:Name="CancelButton" Style="{StaticResource QuietButton}" Margin="0,0,6,3" Click="CancelClicked"/>
-          </WrapPanel>
+          <DockPanel>
+            <TextBlock x:Name="GameVersionLabel" DockPanel.Dock="Right" Style="{StaticResource PixelLabel}"
+                       Foreground="{StaticResource MutedInk}" Margin="16,0,0,3" VerticalAlignment="Center" Visibility="Collapsed"/>
+            <WrapPanel>
+              <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" MinWidth="136" Visibility="Collapsed"
+                      Margin="0,0,6,3" Click="UpdateClicked"/>
+              <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"
+                      VerticalAlignment="Center" Margin="0,0,6,3" Click="PlayClicked"/>
+              <Button x:Name="CancelButton" Style="{StaticResource QuietButton}" Margin="0,0,6,3" Click="CancelClicked"/>
+            </WrapPanel>
+          </DockPanel>
         </StackPanel>
       </Border>
     </Grid>
