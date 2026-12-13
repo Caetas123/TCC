@@ -74,7 +74,8 @@
                        Foreground="{StaticResource Accent}" Maximum="100"/>
           <DockPanel>
             <TextBlock x:Name="GameVersionLabel" DockPanel.Dock="Right" Style="{StaticResource PixelLabel}"
-                       Foreground="{StaticResource MutedInk}" Margin="16,0,0,3" VerticalAlignment="Center" Visibility="Collapsed"/>
+                       Foreground="{StaticResource MutedInk}" LineHeight="Auto" Margin="16,0,0,3"
+                       VerticalAlignment="Center" Visibility="Collapsed"/>
             <WrapPanel>
               <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" MinWidth="136" Visibility="Collapsed"
                       Margin="0,0,6,3" Click="UpdateClicked"/>
