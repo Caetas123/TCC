@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private bool offline;
     private bool corrupted;
     private bool closing;
+    private bool asking;
     private int frame;
 
     internal MainWindow(Profile profile, ReleaseFeed feed, bool direct)
@@ -121,7 +122,8 @@ public partial class MainWindow : Window
     {
         SettingsButton.Content = T("Configurações", "Settings");
         NotesHeading.Text = T("Notas da versão", "Patch notes");
-        PlayButton.Content = UpdateAvailable ? T("Jogar sem atualizar", "Play without updating") : T("Jogar", "Play");
+        PlayButton.Content = current is not null && UpdateAvailable
+            ? T("Jogar sem atualizar", "Play without updating") : T("Jogar", "Play");
         UpdateButton.Content = current is null ? T("Instalar jogo", "Install game") : T("Atualizar", "Update");
         CheckButton.Content = T("Verificar atualizações", "Check for updates");
         RepairButton.Content = T("Verificar e reparar", "Verify and repair");
@@ -268,6 +270,8 @@ public partial class MainWindow : Window
 
     private async Task UpdateAsync(bool playWhenReady)
     {
+        if (operation is not null || asking)
+            return;
         if (GameRunning())
         {
             ShowGameRunning();
@@ -283,7 +287,8 @@ public partial class MainWindow : Window
         bool completed = false;
         await RunAsync(T("Preparando instalação…", "Preparing installation…"), async token =>
         {
-            await Task.Run(() => profile.Game.ApplyAsync(envelope, feed, Transfer(), token), token);
+            IProgress<TransferProgress> progress = Transfer();
+            await Task.Run(() => profile.Game.ApplyAsync(envelope, feed, progress, token), token);
             ReadInstalled();
             RenderNotes();
             completed = true;
@@ -312,7 +317,8 @@ public partial class MainWindow : Window
                 return;
             }
             corrupted = true;
-            await Task.Run(() => game.ApplyAsync(envelope, feed, Transfer(), token), token);
+            IProgress<TransferProgress> progress = Transfer();
+            await Task.Run(() => game.ApplyAsync(envelope, feed, progress, token), token);
             ReadInstalled();
             outcome = T("Reparo concluído.", "Repair complete.");
         });
@@ -454,7 +460,9 @@ public partial class MainWindow : Window
         }
         panel.Children.Add(actions);
         dialog.Content = panel;
-        dialog.ShowDialog();
+        asking = true;
+        try { dialog.ShowDialog(); }
+        finally { asking = false; }
         return choice;
     }
 
@@ -524,7 +532,8 @@ public partial class MainWindow : Window
                     ShowGameRunning();
                     return;
                 }
-                await Task.Run(() => profile.Game.MoveToAsync(profile.At(newPath), Transfer(), token), token);
+                IProgress<TransferProgress> progress = Transfer();
+                await Task.Run(() => profile.Game.MoveToAsync(profile.At(newPath), progress, token), token);
             }
             profile.Save(new Preferences(newPath, language.SelectedIndex == 1 ? "en" : "pt-BR", motion.IsChecked == true));
             ReadInstalled();
