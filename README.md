@@ -122,3 +122,5 @@ O arquivo [`patch-notes/initial.json`](patch-notes/initial.json) guarda as notas
 ## 📖 Sobre o projeto
 
 **The Last Teacher** transforma o cotidiano escolar em um jogo de luta 2D. O projeto reúne programação, game design e arte em pixel art para criar uma experiência de combate inspirada na comunidade escolar.
+
+<!-- Verificação temporária do filtro de documentação do GitHub Actions. -->
