@@ -5,7 +5,8 @@ param(
   [Parameter(Mandatory)][string]$Archive,
   [Parameter(Mandatory, ParameterSetName = 'Package')][string]$Package,
   [Parameter(Mandatory, ParameterSetName = 'Published')][switch]$Published,
-  [switch]$Push
+  [switch]$Push,
+  [ValidatePattern('^(main|archive-test-[a-f0-9]{32})$')][string]$ArchiveBranch = 'main'
 )
 $ErrorActionPreference = 'Stop'
 $Archive = (Resolve-Path -LiteralPath $Archive).ProviderPath
@@ -81,7 +82,7 @@ if ($Push -and $added) {
   git -C $Archive -c 'user.name=github-actions[bot]' -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' `
     commit -m "chore: arquivar blocos do jogo $tag"
   if ($LASTEXITCODE) { throw 'Could not commit the verified game blocks.' }
-  git -C $Archive push origin HEAD:refs/heads/main
+  git -C $Archive push origin "HEAD:refs/heads/$ArchiveBranch"
   if ($LASTEXITCODE) { throw 'The archive push failed. The game release has not been published.' }
 }
 Write-Host "$tag verified in the archive: $($blocks.Count) blocks, $added newly added."
