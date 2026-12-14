@@ -47,4 +47,11 @@ if ($unmatched.en.Count -ne 1 -or $unmatched.en[0] -cne 'Game files received upd
     $unmatched['pt-BR'].Count -ne 1) {
   throw 'An unrecognized Unity asset path must still have bilingual notes.'
 }
+$classroom = Get-GamePatchNotes -ChangedPaths 'Assets/Scenes/cena2.unity'
+if ($classroom['pt-BR'].Count -ne 1 -or $classroom.en.Count -ne 1 -or
+    $classroom['pt-BR'][0] -cne 'A arena Sala de Aula recebeu ajustes.' -or
+    $classroom.en[0] -cne 'The Classroom arena received updates.') {
+  throw 'The classroom change must have one note in each language.'
+}
+
 Write-Host 'Game patch notes tests passed.'
