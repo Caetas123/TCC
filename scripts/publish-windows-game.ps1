@@ -2,20 +2,21 @@
 param(
   [Parameter(Mandatory, ParameterSetName = 'Build')][string]$Player,
   [Parameter(Mandatory, ParameterSetName = 'Reuse')][switch]$ReusePublishedPlayer,
-  [Parameter(Mandatory)][string]$Installer,
+  [Parameter(Mandatory)][string]$ReleaseTools,
+  [Parameter(Mandatory)][string]$Repository,
   [Parameter(Mandatory)][string]$Commit,
   [Parameter(Mandatory)][long]$Number,
   [Parameter(Mandatory)][string]$Staging
 )
 $ErrorActionPreference = 'Stop'
-$repo = 'Caetas123/TCC'
-$source = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$publicKey = Join-Path $source 'launcher/Desktop/release-public.pem'
-$tag = "game-stable-$Number-$($Commit.Substring(0,12))"
+$repo = $Repository
+$source = Split-Path -Parent $PSScriptRoot
+$publicKey = Join-Path $ReleaseTools 'Desktop/release-public.pem'
 $manifest = 'game-win-x64.json'
+if ($repo -cne 'Caetas123/game-the-last-teacher') { throw 'Unexpected game repository.' }
 if ($Commit -cnotmatch '^[a-f0-9]{40}$' -or $Number -lt 1) { throw 'Invalid publish identity.' }
+$tag = "game-stable-$Number-$($Commit.Substring(0,12))"
 if ((git -C $source rev-parse HEAD) -ne $Commit) { throw 'The checkout does not match the requested build.' }
-if (-not (Test-Path -LiteralPath $Installer -PathType Leaf)) { throw 'The verified installer is missing.' }
 
 function Invoke-Checked {
   param([string]$Program, [string[]]$Arguments)
@@ -42,7 +43,7 @@ if ($existing -and -not $existing.isDraft) {
 $null = New-Item -ItemType Directory -Path $Staging -Force
 $package = Join-Path $Staging 'package'
 $previous = Join-Path $Staging 'previous.json'
-$tool = Join-Path $source 'launcher/ReleaseTool/ReleaseTool.csproj'
+$tool = Join-Path $ReleaseTools 'ReleaseTool/ReleaseTool.csproj'
 $toolOutput = Join-Path $Staging 'tool'
 $null = Invoke-Checked dotnet @('publish', $tool, '-c', 'Release', '-o', $toolOutput)
 $toolDll = Join-Path $toolOutput 'ReleaseTool.dll'
@@ -63,8 +64,7 @@ if ($LASTEXITCODE -eq 0) {
   if ($stableReleases) { throw 'A stable release exists, but its signed manifest could not be fetched.' }
 }
 
-$notesFile = Join-Path $source 'launcher/patch-notes/initial.json'
-$launcherNotes = Join-Path $source 'launcher/patch-notes/launcher.json'
+$notesFile = Join-Path $source 'patch-notes/initial.json'
 $projectSettings = Join-Path $source 'ProjectSettings/ProjectSettings.asset'
 $unityVersionLine = Select-String -LiteralPath $projectSettings -Pattern '^\s*bundleVersion:\s*(\d+\.\d+(?:\.\d+)?)\s*$' | Select-Object -First 1
 if (-not $unityVersionLine) { throw 'Set a numeric bundleVersion in ProjectSettings.asset.' }
@@ -73,13 +73,13 @@ $gameVersion = [version]::new($unityVersion.Major, $unityVersion.Minor, [Math]::
 $gameChanged = $true
 if ($previousRelease) {
   $changed = @(Invoke-Checked git @('-C', $source, 'diff', '--name-only', $previousRelease.commit, $Commit))
-  $gameChanged = [bool]($changed -match '^(Assets/(?!Editor/|Editor\.meta$|Screenshots/)|ProjectSettings/|Packages/)')
+  $gameChanged = [bool]($changed -match '^(Assets|ProjectSettings|Packages)/')
   $lastGameVersion = [version]$previousRelease.gameVersion
   if (-not $gameChanged) { $gameVersion = $lastGameVersion }
   elseif ($gameVersion -le $lastGameVersion) {
     $gameVersion = [version]::new($lastGameVersion.Major, $lastGameVersion.Minor, $lastGameVersion.Build + 1)
   }
-  $editorial = 'launcher/patch-notes/current.json'
+  $editorial = 'patch-notes/current.json'
   if ($gameChanged -and $changed -contains $editorial -and (Test-Path -LiteralPath (Join-Path $source $editorial))) {
     $notesFile = Join-Path $source $editorial
   } else {
@@ -124,45 +124,27 @@ if (-not (Test-Path -LiteralPath $signed)) {
   }
   $pendingPackage = Join-Path $Staging ('packing-' + [Guid]::NewGuid().ToString('N'))
   Invoke-Checked dotnet @($toolDll, 'pack', $Player, $pendingPackage, 'stable', "$Number", $Commit,
-      $notesFile, $publicKey, $previousArg, $gameVersion.ToString(3), $gameChanged.ToString(), $launcherNotes)
+      $notesFile, $publicKey, $previousArg, $gameVersion.ToString(3), $gameChanged.ToString())
   Move-Item -LiteralPath $pendingPackage -Destination $package
 }
 $identity = Invoke-Checked dotnet @($toolDll, 'verify', $signed, $publicKey, 'stable') | ConvertFrom-Json
 if ($identity.tag -ne $tag -or $identity.commit -ne $Commit) { throw 'Signed package identity does not match this release.' }
 $envelope = Get-Content -Raw -LiteralPath $signed | ConvertFrom-Json
 $releaseBody = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($envelope.manifest)) | ConvertFrom-Json
-$installerName = 'TheLastTeacher-Setup-win-x64.exe'
-$installerInfo = Get-Item -LiteralPath $Installer
-if ($installerInfo.Name -cne $installerName) { throw 'Unexpected installer filename.' }
-$installerVersion = ([string]$installerInfo.VersionInfo.ProductVersion).Trim()
-if ($installerVersion -cnotmatch '^\d+\.\d+\.\d+$') { throw 'The installer is missing its launcher version.' }
-$title = "The Last Teacher | Jogo $($identity.gameVersion) · Launcher $installerVersion"
-
-$checksum = Join-Path $Staging 'SHA256SUMS.txt'
-$installerSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $Installer).Hash.ToLowerInvariant()
-"$installerSha  $installerName" | Set-Content -LiteralPath $checksum -Encoding ascii
+$title = "The Last Teacher | Jogo $($identity.gameVersion)"
 $notes = Join-Path $Staging 'release.md'
 @(
     '## Português (Brasil)'
     "### Jogo $($releaseBody.notes.gameVersion)"
     $releaseBody.notes.portuguese | ForEach-Object { "- $_" }
-    $launcherPatch = $releaseBody.launcherHistory | Select-Object -First 1
-    if ($launcherPatch) {
-      "### Launcher $($launcherPatch.version)"
-      $launcherPatch.portuguese | ForEach-Object { "- $_" }
-    }
     ''
     '## English'
     "### Game $($releaseBody.notes.gameVersion)"
     $releaseBody.notes.english | ForEach-Object { "- $_" }
-    if ($launcherPatch) {
-      "### Launcher $($launcherPatch.version)"
-      $launcherPatch.english | ForEach-Object { "- $_" }
-    }
     ''
     "Commit do jogo / Game commit: $Commit"
     ''
-    "Windows x64: $installerName"
+    'Windows x64: https://github.com/Caetas123/launcher-the-last-teacher/releases/latest'
 ) | Set-Content -LiteralPath $notes -Encoding utf8
 
 if (-not $existing) {
@@ -176,7 +158,7 @@ if (-not $existing) {
 if (-not $existing -or -not $existing.isDraft) { throw 'Expected a private draft before uploading.' }
 
 $files = @((Get-ChildItem -LiteralPath $package -Filter 'block-*.br' -File))
-$files += @(Get-Item -LiteralPath $signed,$Installer,$checksum)
+$files += @(Get-Item -LiteralPath $signed)
 $expected = @{}
 foreach ($file in $files) {
   $expected[$file.Name] = 'sha256:' + (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
