@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 
-public static class LauncherWindowsBuild
+public static class WindowsGameBuild
 {
     public static void Build()
     {
