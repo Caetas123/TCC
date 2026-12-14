@@ -84,7 +84,36 @@ Os arquivos `Packages/manifest.json` e `Packages/packages-lock.json` contêm as 
 
 Abra os PRs para `Developer` e promova para `main` depois de testar. Um push em `main` dispara o workflow **Windows game** no GitHub Actions. Quando o projeto Unity muda, o runner gera o executável Windows x64. O publicador usa a ferramenta compartilhada de empacotamento do repositório do launcher para assinar o manifesto, verificar os blocos enviados e publicar a release do jogo.
 
-O `bundleVersion` da Unity indica a versão do jogo. Se os arquivos do jogo mudarem e esse número continuar igual, a publicação incrementa o patch. Para escrever notas de uma versão do jogo, atualize `patch-notes/current.json` com listas em `pt-BR` e `en` no mesmo PR.
+O `bundleVersion` da Unity indica a versão do jogo. Se os arquivos do jogo mudarem e esse número continuar igual, a publicação incrementa o patch.
+
+## Notas do jogo / Game patch notes
+
+### Português (Brasil)
+
+1. Abra [`patch-notes/current.json`](patch-notes/current.json) e substitua as listas pela descrição da próxima versão. Escreva em `pt-BR` e traduza os mesmos itens em `en`.
+2. Use uma frase curta para cada mudança e diga o que o jogador vai perceber. Mencione o personagem, a arena ou a tela quando isso ajudar.
+3. Inclua o arquivo no PR para `Developer` junto com as mudanças do jogo. Após os testes e a promoção para `main`, a publicação envia as notas para a release do jogo e para a aba **Jogo** do launcher.
+
+O arquivo [`patch-notes/initial.json`](patch-notes/initial.json) guarda as notas da primeira versão. Se o jogo mudar e `current.json` ficar igual, o publicador identifica pelos arquivos alterados quais partes do jogo receberam ajustes.
+
+### English
+
+1. Open [`patch-notes/current.json`](patch-notes/current.json) and replace both lists with notes for the upcoming version. Write the Brazilian Portuguese entries in `pt-BR` and translate the same items into `en`.
+2. Use one short sentence per change and describe what players will notice. Name the fighter, arena or screen when it helps.
+3. Include the file with the game changes in your PR to `Developer`. After testing and promoting to `main`, publishing sends the notes to the game release and the launcher's **Game** tab.
+
+[`patch-notes/initial.json`](patch-notes/initial.json) contains the notes for the first release. If the game changes and `current.json` stays the same, the publisher uses the changed files to identify which parts of the game were updated.
+
+```json
+{
+  "pt-BR": [
+    "A seleção de personagens agora destaca o lutador escolhido por cada jogador."
+  ],
+  "en": [
+    "The character selection screen now highlights each player's chosen fighter."
+  ]
+}
+```
 
 ## 📖 Sobre o projeto
 
