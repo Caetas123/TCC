@@ -8,6 +8,11 @@ on:
     branches: [main]
     paths-ignore: [README.md, 'docs/**']
   workflow_dispatch:
+    inputs:
+      test_archive_push:
+        description: Verify a new block push on a temporary archive branch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,6 +71,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: ${{ !inputs.test_archive_push }}
         with:
           repository: Caetas123/launcher-the-last-teacher
           ref: ca3eb4454018bf5e5e61979102b5dc9ec41c4e20
@@ -78,6 +84,7 @@ jobs:
           path: block-archive
           ssh-key: ${{ secrets.TLT_BLOCK_ARCHIVE_SSH_KEY }}
       - name: Verify the current game in the block archive
+        if: ${{ !inputs.test_archive_push }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,6 +94,10 @@ jobs:
           ./scripts/sync-game-blocks.ps1 -Manifest archive-audit.json -PublicKey release-tools/Desktop/release-public.pem -Archive block-archive -Published -Push
           git -C block-archive push --dry-run origin HEAD:refs/heads/main
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify a new block reaches the archive before publication
+        if: inputs.test_archive_push
+        shell: pwsh
+        run: ./scripts/test-game-blocks.ps1 -RemoteArchive block-archive
 
   unity-hosted:
     needs: validate
