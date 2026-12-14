@@ -34,6 +34,7 @@ jobs:
           $errors = $null
           $null = [System.Management.Automation.Language.Parser]::ParseFile((Get-Item scripts/publish-windows-game.ps1).FullName, [ref]$tokens, [ref]$errors)
           if ($errors) { throw ($errors.Message -join [Environment]::NewLine) }
+          ./scripts/test-game-patch-notes.ps1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         if: github.event_name == 'push'
         with:
