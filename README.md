@@ -82,7 +82,11 @@ Os arquivos `Packages/manifest.json` e `Packages/packages-lock.json` contêm as 
 
 ## Publicação do jogo
 
-Abra os PRs para `Developer` e promova para `main` depois de testar. Um push em `main` dispara o workflow **Windows game** no GitHub Actions. Quando o projeto Unity muda, o runner gera o executável Windows x64. O publicador usa a ferramenta compartilhada de empacotamento do repositório do launcher para assinar o manifesto, verificar os blocos enviados e publicar a release do jogo.
+Abra os PRs para `Developer` e promova para `main` depois de testar. O workflow **Windows game** escolhe as etapas pelo conteúdo do PR ou do push.
+
+- Alterações apenas no `README.md` ou em `docs/` ficam fora do workflow.
+- Alterações nas notas, nos scripts de publicação ou no próprio workflow passam pela validação. As notas escritas pela equipe acompanham a próxima atualização que alterar o projeto Unity.
+- Em um push na `main` que alterar `Assets/`, `Packages/` ou `ProjectSettings/`, o GitHub Actions compila o jogo para Windows x64 e publica a release. O publicador usa a ferramenta compartilhada do repositório do launcher para assinar o manifesto e verificar os blocos enviados.
 
 O `bundleVersion` da Unity indica a versão do jogo. Se os arquivos do jogo mudarem e esse número continuar igual, a publicação incrementa o patch.
 
