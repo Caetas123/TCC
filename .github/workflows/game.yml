@@ -3,23 +3,38 @@ name: Windows game
 on:
   pull_request:
     branches: [Developer, main]
+    paths-ignore: [README.md, 'docs/**']
   push:
     branches: [main]
+    paths-ignore: [README.md, 'docs/**']
 
 permissions:
   contents: read
 
 jobs:
   validate:
-    runs-on: windows-2025
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
-      unity-required: ${{ steps.player.outputs.required }}
+      unity-required: ${{ steps.changes.outputs.unity-required }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
           persist-credentials: false
+          sparse-checkout: |
+            Assets/Editor
+            Packages
+            ProjectSettings
+            patch-notes
+            scripts
+      - name: Determine whether the Unity build is needed
+        id: changes
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 -B scripts/test_workflow_plan.py
+          python3 -B scripts/plan_workflow.py
       - name: Validate the game project and publish script
         shell: pwsh
         run: |
@@ -35,39 +50,6 @@ jobs:
           $null = [System.Management.Automation.Language.Parser]::ParseFile((Get-Item scripts/publish-windows-game.ps1).FullName, [ref]$tokens, [ref]$errors)
           if ($errors) { throw ($errors.Message -join [Environment]::NewLine) }
           ./scripts/test-game-patch-notes.ps1
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        if: github.event_name == 'push'
-        with:
-          repository: Caetas123/launcher-the-last-teacher
-          ref: ca3eb4454018bf5e5e61979102b5dc9ec41c4e20
-          path: release-tools
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        if: github.event_name == 'push'
-        with:
-          dotnet-version: 10.0.x
-      - name: Check whether the Unity project changed
-        id: player
-        if: github.event_name == 'push'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $required = 'true'
-          $manifest = Join-Path $env:RUNNER_TEMP 'published-game-win-x64.json'
-          gh release download --repo $env:GITHUB_REPOSITORY --pattern game-win-x64.json --output $manifest
-          if ($LASTEXITCODE -eq 0) {
-            $tool = Join-Path $env:RUNNER_TEMP 'tlt-release-tool'
-            dotnet publish release-tools/ReleaseTool -c Release -o $tool
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $release = dotnet (Join-Path $tool 'ReleaseTool.dll') verify $manifest release-tools/Desktop/release-public.pem stable | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0) { throw 'Could not verify the published game manifest.' }
-            git diff --quiet $release.commit $env:GITHUB_SHA -- Assets Packages ProjectSettings
-            if ($LASTEXITCODE -eq 0) { $required = 'false' }
-            elseif ($LASTEXITCODE -ne 1) { throw 'Could not compare Unity project inputs.' }
-          }
-          "required=$required" >> $env:GITHUB_OUTPUT
-          exit 0
 
   unity-hosted:
     needs: validate
@@ -102,10 +84,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: >-
-      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.validate.result == 'success' &&
-      (needs.unity-hosted.result == 'success' || (needs.unity-hosted.result == 'skipped' && needs.validate.outputs.unity-required == 'false')) }}
-    needs: [validate, unity-hosted]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: unity-hosted
     runs-on: windows-2025
     timeout-minutes: 45
     permissions:
@@ -128,7 +108,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.unity-hosted.result == 'success'
         with:
           name: windows-game
           path: release-input/player
@@ -137,7 +116,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TLT_RELEASE_PRIVATE_KEY: ${{ secrets.TLT_RELEASE_PRIVATE_KEY }}
-          BUILT_PLAYER: ${{ needs.unity-hosted.result == 'success' }}
         run: |
-          $player = if ($env:BUILT_PLAYER -eq 'true') { @{ Player = 'release-input/player' } } else { @{ ReusePublishedPlayer = $true } }
-          ./scripts/publish-windows-game.ps1 @player -ReleaseTools release-tools -Repository $env:GITHUB_REPOSITORY -Commit $env:GITHUB_SHA -Number $env:GITHUB_RUN_ID -Staging release-input/staging
+          ./scripts/publish-windows-game.ps1 -Player release-input/player -ReleaseTools release-tools -Repository $env:GITHUB_REPOSITORY -Commit $env:GITHUB_SHA -Number $env:GITHUB_RUN_ID -Staging release-input/staging
