@@ -9,6 +9,7 @@ param(
   [Parameter(Mandatory)][string]$Staging
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'game-patch-notes.ps1')
 $repo = $Repository
 $source = Split-Path -Parent $PSScriptRoot
 $publicKey = Join-Path $ReleaseTools 'Desktop/release-public.pem'
@@ -72,7 +73,7 @@ $unityVersion = [version]$unityVersionLine.Matches[0].Groups[1].Value
 $gameVersion = [version]::new($unityVersion.Major, $unityVersion.Minor, [Math]::Max($unityVersion.Build, 0))
 $gameChanged = $true
 if ($previousRelease) {
-  $changed = @(Invoke-Checked git @('-C', $source, 'diff', '--name-only', $previousRelease.commit, $Commit))
+  $changed = @(Invoke-Checked git @('-c', 'core.quotePath=false', '-C', $source, 'diff', '--name-only', '--no-renames', $previousRelease.commit, $Commit))
   $gameChanged = [bool]($changed -match '^(Assets|ProjectSettings|Packages)/')
   $lastGameVersion = [version]$previousRelease.gameVersion
   if (-not $gameChanged) { $gameVersion = $lastGameVersion }
@@ -83,31 +84,8 @@ if ($previousRelease) {
   if ($gameChanged -and $changed -contains $editorial -and (Test-Path -LiteralPath (Join-Path $source $editorial))) {
     $notesFile = Join-Path $source $editorial
   } else {
-    $pt = @()
-    $en = @()
-    if ($changed -match '^Assets/(Personagens/|Prefabs/|Scenes/|Scripts/)') {
-      $pt += 'Atualização de conteúdo ou código do jogo.'
-      $en += 'Game content or code was updated.'
-    }
-    if ($changed -match '^Assets/(Sprites/|Images/|Fonts/|Audio/)') {
-      $pt += 'Recursos visuais ou de áudio do jogo foram atualizados.'
-      $en += 'Game art or audio assets were updated.'
-    }
-    if ($changed -match '^(ProjectSettings|Packages)/') {
-      $pt += 'Configurações ou dependências do projeto foram atualizadas.'
-      $en += 'Project settings or dependencies were updated.'
-    }
-    if (-not $pt.Count) {
-      if ($gameChanged) {
-        $pt += 'Os arquivos do jogo foram atualizados.'
-        $en += 'The game files were updated.'
-      } else {
-        $pt += 'Esta publicação mantém a versão do jogo.'
-        $en += 'This release keeps the existing game version.'
-      }
-    }
     $notesFile = Join-Path $Staging 'notes.json'
-    @{ 'pt-BR' = $pt; en = $en } | ConvertTo-Json | Set-Content -LiteralPath $notesFile -Encoding utf8
+    Get-GamePatchNotes -ChangedPaths $changed | ConvertTo-Json | Set-Content -LiteralPath $notesFile -Encoding utf8
   }
 }
 
