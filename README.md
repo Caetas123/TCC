@@ -69,6 +69,8 @@ Um jogo de luta 2D em pixel art inspirado no cotidiano escolar. Escolha seu luta
 
 ## 🚀 Como executar o projeto
 
+Para jogar no Windows, baixe o instalador nas [releases do launcher](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest). O launcher instala e mantém o jogo atualizado usando as releases assinadas deste repositório.
+
 1. Instale o Unity Hub.
 2. Instale uma versão do Unity compatível com o projeto.
 3. Clone este repositório.
@@ -77,6 +79,12 @@ Um jogo de luta 2D em pixel art inspirado no cotidiano escolar. Escolha seu luta
 6. Abra a cena inicial do jogo e execute pelo Editor.
 
 Os arquivos `Packages/manifest.json` e `Packages/packages-lock.json` contêm as dependências necessárias para a instalação dos pacotes do projeto.
+
+## Publicação do jogo
+
+Abra os PRs para `Developer` e promova para `main` depois de testar. Um push em `main` dispara o workflow **Windows game** no GitHub Actions. Quando o projeto Unity muda, o runner gera o executável Windows x64. O publicador usa a ferramenta compartilhada de empacotamento do repositório do launcher para assinar o manifesto, verificar os blocos enviados e publicar a release do jogo.
+
+O `bundleVersion` da Unity indica a versão do jogo. Se os arquivos do jogo mudarem e esse número continuar igual, a publicação incrementa o patch. Para escrever notas de uma versão do jogo, atualize `patch-notes/current.json` com listas em `pt-BR` e `en` no mesmo PR.
 
 ## 📖 Sobre o projeto
 
