@@ -3,6 +3,7 @@ param(
   [Parameter(Mandatory, ParameterSetName = 'Build')][string]$Player,
   [Parameter(Mandatory, ParameterSetName = 'Reuse')][switch]$ReusePublishedPlayer,
   [Parameter(Mandatory)][string]$ReleaseTools,
+  [Parameter(Mandatory)][string]$BlockArchive,
   [Parameter(Mandatory)][string]$Repository,
   [Parameter(Mandatory)][string]$Commit,
   [Parameter(Mandatory)][long]$Number,
@@ -107,6 +108,8 @@ if (-not (Test-Path -LiteralPath $signed)) {
 }
 $identity = Invoke-Checked dotnet @($toolDll, 'verify', $signed, $publicKey, 'stable') | ConvertFrom-Json
 if ($identity.tag -ne $tag -or $identity.commit -ne $Commit) { throw 'Signed package identity does not match this release.' }
+& (Join-Path $PSScriptRoot 'sync-game-blocks.ps1') -Manifest $signed -PublicKey $publicKey `
+  -Archive $BlockArchive -Package $package -Push
 $envelope = Get-Content -Raw -LiteralPath $signed | ConvertFrom-Json
 $releaseBody = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($envelope.manifest)) | ConvertFrom-Json
 $title = "The Last Teacher | Jogo $($identity.gameVersion)"
