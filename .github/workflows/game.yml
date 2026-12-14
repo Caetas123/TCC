@@ -7,12 +7,14 @@ on:
   push:
     branches: [main]
     paths-ignore: [README.md, 'docs/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   validate:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -50,6 +52,41 @@ jobs:
           $null = [System.Management.Automation.Language.Parser]::ParseFile((Get-Item scripts/publish-windows-game.ps1).FullName, [ref]$tokens, [ref]$errors)
           if ($errors) { throw ($errors.Message -join [Environment]::NewLine) }
           ./scripts/test-game-patch-notes.ps1
+          ./scripts/test-game-blocks.ps1
+
+  audit-block-archive:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: game-stable-release
+      queue: max
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Caetas123/launcher-the-last-teacher
+          ref: ca3eb4454018bf5e5e61979102b5dc9ec41c4e20
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Caetas123/game-blocks-the-last-teacher
+          ref: main
+          path: block-archive
+          ssh-key: ${{ secrets.TLT_BLOCK_ARCHIVE_SSH_KEY }}
+      - name: Verify the current game in the block archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern game-win-x64.json --output archive-audit.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/sync-game-blocks.ps1 -Manifest archive-audit.json -PublicKey release-tools/Desktop/release-public.pem -Archive block-archive -Published -Push
+          git -C block-archive push --dry-run origin HEAD:refs/heads/main
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
   unity-hosted:
     needs: validate
@@ -111,10 +148,16 @@ jobs:
         with:
           name: windows-game
           path: release-input/player
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Caetas123/game-blocks-the-last-teacher
+          ref: main
+          path: block-archive
+          ssh-key: ${{ secrets.TLT_BLOCK_ARCHIVE_SSH_KEY }}
       - name: Publish the signed Windows game
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TLT_RELEASE_PRIVATE_KEY: ${{ secrets.TLT_RELEASE_PRIVATE_KEY }}
         run: |
-          ./scripts/publish-windows-game.ps1 -Player release-input/player -ReleaseTools release-tools -Repository $env:GITHUB_REPOSITORY -Commit $env:GITHUB_SHA -Number $env:GITHUB_RUN_ID -Staging release-input/staging
+          ./scripts/publish-windows-game.ps1 -Player release-input/player -ReleaseTools release-tools -BlockArchive block-archive -Repository $env:GITHUB_REPOSITORY -Commit $env:GITHUB_SHA -Number $env:GITHUB_RUN_ID -Staging release-input/staging
