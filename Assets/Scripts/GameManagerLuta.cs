@@ -39,6 +39,38 @@ public class GameManagerLuta : MonoBehaviour
         "Even philosophy was left without an answer."
     };
 
+    private static readonly string[] FRASES_CARRIERO_VITORIA_PT =
+    {
+        "Não é sorte, é estequiometria de esforço: cada tentativa ajustou a proporção certa até a vitória!",
+        "Conhecimento aplicado é como um catalisador: acelera o processo e transforma esforço em resultado!",
+        "A reação foi precisa e o equilíbrio virou a nosso favor. Bora para a próxima fase!",
+        "Nem toda tentativa dá certo de primeira, mas toda reação ensina algo. Vitória merecida!",
+        "Quando o foco entra em sintonia, a energia de ativação cai e o resultado aparece!"
+    };
+
+    private static readonly string[] FRASES_CARRIERO_VITORIA_EN =
+    {
+        "That's the stoichiometry of effort at work! Each attempt adjusted the ratios until we got the right one and won!",
+        "Applied knowledge works like a catalyst: it speeds things up and turns effort into results!",
+        "The reaction was precise and the equilibrium shifted in our favor. On to the next round!",
+        "Some reactions take a few tries, but every one teaches us something. That's a well-earned win!",
+        "When we get our focus right, the activation energy drops and results follow!"
+    };
+
+    private static readonly string[] FRASES_CARRIERO_EMPATE_PT =
+    {
+        "Empate técnico! Entramos em equilíbrio dinâmico: os dois lados seguem ativos no mesmo ritmo.",
+        "Ninguém perdeu hoje: o sistema está em equilíbrio e o nível da partida está lá em cima!",
+        "Tudo igual no placar, mas a troca foi intensa como uma boa reação — aprendizado garantido!"
+    };
+
+    private static readonly string[] FRASES_CARRIERO_EMPATE_EN =
+    {
+        "It's a draw! We've reached dynamic equilibrium: both sides are still going at the same rate.",
+        "Nobody lost today. The system is in equilibrium, and the competition was fierce!",
+        "The score is even, but that was one intense reaction. We definitely learned something!"
+    };
+
     [Header("Players da cena")]
     public LutadorController2D player1;
     public LutadorController2D player2;
@@ -1069,6 +1101,9 @@ public class GameManagerLuta : MonoBehaviour
         if (textoNomeVencedor != null)
             textoBalaoVencedor.font = textoNomeVencedor.font;
         textoBalaoVencedor.fontSize = 24f;
+        textoBalaoVencedor.enableAutoSizing = true;
+        textoBalaoVencedor.fontSizeMin = 16f;
+        textoBalaoVencedor.fontSizeMax = 24f;
         textoBalaoVencedor.alignment = TextAlignmentOptions.Center;
         textoBalaoVencedor.enableWordWrapping = true;
         textoBalaoVencedor.overflowMode = TextOverflowModes.Overflow;
@@ -1167,6 +1202,9 @@ public class GameManagerLuta : MonoBehaviour
     {
         bool portugues = LanguageManager.Instance == null ||
             LanguageManager.Instance.CurrentLanguage == LanguageManager.Language.Portuguese;
+        if (EhCarriero(vencedor))
+            return EscolherFrase(portugues ? FRASES_CARRIERO_VITORIA_PT : FRASES_CARRIERO_VITORIA_EN);
+
         string nome = vencedor != null && vencedor.dadosPersonagem != null
             ? vencedor.dadosPersonagem.nomePersonagem
             : string.Empty;
@@ -1188,6 +1226,9 @@ public class GameManagerLuta : MonoBehaviour
     {
         bool portugues = LanguageManager.Instance == null ||
             LanguageManager.Instance.CurrentLanguage == LanguageManager.Language.Portuguese;
+        if (EhCarriero(personagem))
+            return EscolherFrase(portugues ? FRASES_CARRIERO_EMPATE_PT : FRASES_CARRIERO_EMPATE_EN);
+
         string nome = personagem != null && personagem.dadosPersonagem != null
             ? personagem.dadosPersonagem.nomePersonagem
             : string.Empty;
@@ -1208,6 +1249,13 @@ public class GameManagerLuta : MonoBehaviour
         return portugues
             ? "Ficou tudo igual. Quem sabe na próxima?"
             : "It's a tie. Maybe next time?";
+    }
+
+    private static bool EhCarriero(LutadorController2D personagem)
+    {
+        return personagem != null && personagem.dadosPersonagem != null &&
+            string.Equals(personagem.dadosPersonagem.nomePersonagem, "Carriero",
+                System.StringComparison.OrdinalIgnoreCase);
     }
 
     private static string EscolherFrase(string[] frases)
