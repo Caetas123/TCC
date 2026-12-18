@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Networking;
 
 public sealed class SuporteErros : MonoBehaviour
@@ -22,6 +24,8 @@ public sealed class SuporteErros : MonoBehaviour
     private GUIStyle paragrafo;
     private GUIStyle botao;
     private GUIStyle primario;
+    private readonly List<EventSystem> sistemasDeEventos = new();
+    private readonly List<Texture2D> fundosDosBotoes = new();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Instalar()
@@ -34,7 +38,23 @@ public sealed class SuporteErros : MonoBehaviour
     }
 
     private void OnEnable() => Application.logMessageReceived += AoRegistrar;
-    private void OnDisable() => Application.logMessageReceived -= AoRegistrar;
+    private void OnDisable()
+    {
+        Application.logMessageReceived -= AoRegistrar;
+        RestaurarNavegacao();
+    }
+
+    private void OnDestroy()
+    {
+        foreach (var textura in fundosDosBotoes)
+            Destroy(textura);
+    }
+
+    private void LateUpdate()
+    {
+        if (diagnostico != null)
+            BloquearNavegacao();
+    }
 
     private void AoRegistrar(string mensagem, string pilha, LogType tipo)
     {
@@ -51,6 +71,25 @@ public sealed class SuporteErros : MonoBehaviour
             launcherVersion = Versao(Environment.GetEnvironmentVariable("TLT_LAUNCHER_VERSION"))
         };
         ultimoAviso = Time.unscaledTime;
+        BloquearNavegacao();
+    }
+
+    private void BloquearNavegacao()
+    {
+        // O aviso usa IMGUI. Os botões das cenas usam o EventSystem do Unity.
+        while (EventSystem.current is { isActiveAndEnabled: true } sistema)
+        {
+            sistemasDeEventos.Add(sistema);
+            sistema.enabled = false;
+        }
+    }
+
+    private void RestaurarNavegacao()
+    {
+        foreach (var sistema in sistemasDeEventos)
+            if (sistema != null)
+                sistema.enabled = true;
+        sistemasDeEventos.Clear();
     }
 
     private static string Versao(string valor)
@@ -99,6 +138,7 @@ public sealed class SuporteErros : MonoBehaviour
             diagnostico = null;
             resposta = null;
             enviado = false;
+            RestaurarNavegacao();
         }
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
@@ -135,8 +175,35 @@ public sealed class SuporteErros : MonoBehaviour
             return;
         titulo = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = Destaque } };
         paragrafo = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, normal = { textColor = Texto } };
-        botao = new GUIStyle(GUI.skin.button) { fontSize = 14, wordWrap = true };
-        primario = new GUIStyle(botao) { fontStyle = FontStyle.Bold, normal = { textColor = Destaque } };
+        botao = EstiloBotao(new Color(0.11f, 0.18f, 0.28f), new Color(0.18f, 0.29f, 0.43f), Texto);
+        primario = EstiloBotao(Destaque, new Color(0.70f, 0.95f, 1f), Fundo);
+        primario.fontStyle = FontStyle.Bold;
+    }
+
+    private GUIStyle EstiloBotao(Color preenchimento, Color destaque, Color texto)
+    {
+        var estilo = new GUIStyle(GUI.skin.button)
+        {
+            border = new RectOffset(2, 2, 2, 2),
+            fontSize = 14,
+            wordWrap = true,
+            normal = { textColor = texto, background = FundoBotao(preenchimento) },
+            hover = { textColor = texto, background = FundoBotao(destaque) },
+            active = { textColor = texto, background = FundoBotao(preenchimento * 0.85f) }
+        };
+        estilo.focused = estilo.hover;
+        return estilo;
+    }
+
+    private Texture2D FundoBotao(Color preenchimento)
+    {
+        var textura = new Texture2D(5, 5) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        for (int y = 0; y < 5; y++)
+        for (int x = 0; x < 5; x++)
+            textura.SetPixel(x, y, x < 2 || x > 2 || y < 2 || y > 2 ? Borda : preenchimento);
+        textura.Apply();
+        fundosDosBotoes.Add(textura);
+        return textura;
     }
 
     private static void Desenhar(Rect area, Color cor)
