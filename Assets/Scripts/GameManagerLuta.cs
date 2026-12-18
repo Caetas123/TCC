@@ -172,9 +172,6 @@ public class GameManagerLuta : MonoBehaviour
     private Vector3 posInicialP2;
 
     private Coroutine rotinaControles;
-    [SerializeField, Min(0.5f)]
-    [Tooltip("Intervalo entre os retratos dos dois personagens quando a partida termina empatada.")]
-    private float intervaloRetratosEmpate = 1.25f;
     private Coroutine rotinaRetratosEmpate;
     private Image imagemBalaoVencedor;
     private TextMeshProUGUI textoBalaoVencedor;
@@ -1181,11 +1178,14 @@ public class GameManagerLuta : MonoBehaviour
     private IEnumerator AlternarRetratosEmpate()
     {
         bool mostrarP1 = true;
-        float intervalo = Mathf.Max(0.5f, intervaloRetratosEmpate);
 
         while (lutaTerminou && painelFim != null && painelFim.activeInHierarchy)
         {
-            yield return new WaitForSecondsRealtime(intervalo);
+            string fraseVisivel = textoBalaoVencedor != null ? textoBalaoVencedor.text : string.Empty;
+            yield return new WaitForSecondsRealtime(CalcularTempoFalaEmpate(fraseVisivel));
+            if (!lutaTerminou || painelFim == null || !painelFim.activeInHierarchy)
+                break;
+
             mostrarP1 = !mostrarP1;
 
             LutadorController2D personagem = mostrarP1 ? player1 : player2;
@@ -1196,6 +1196,24 @@ public class GameManagerLuta : MonoBehaviour
         }
 
         rotinaRetratosEmpate = null;
+    }
+
+    private static float CalcularTempoFalaEmpate(string frase)
+    {
+        int palavras = 0;
+        bool palavraContada = false;
+        foreach (char caractere in frase)
+        {
+            if (char.IsWhiteSpace(caractere))
+                palavraContada = false;
+            else if (!palavraContada && char.IsLetterOrDigit(caractere))
+            {
+                palavras++;
+                palavraContada = true;
+            }
+        }
+
+        return Mathf.Max(2f, 0.5f + palavras / 3f);
     }
 
     private string ObterFraseVencedor(LutadorController2D vencedor)
