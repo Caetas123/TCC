@@ -6417,7 +6417,6 @@ MonoBehaviour:
   textoRoundWin: {fileID: 0}
   spawnP1: {fileID: 0}
   spawnP2: {fileID: 0}
-  intervaloRetratosEmpate: 1.25
 --- !u!114 &1169278384
 MonoBehaviour:
   m_ObjectHideFlags: 0
